@@ -719,6 +719,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* Form Fields */
   .field { margin-bottom: 14px; }
   .field-hint { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+  .fmt-toolbar { display:flex; gap:4px; margin-bottom:4px; }
+  .fmt-btn { width:28px; height:26px; padding:0; border:1px solid #d1d5db; background:#fff; color:#374151; border-radius:6px; font-size:13px; line-height:1; cursor:pointer; font-family:inherit; }
+  .fmt-btn:hover { background:#eff6ff; border-color:#2563eb; color:#2563eb; }
+  .fmt-btn:active { background:#dbeafe; }
   .field-hint strong { color: #6b7280; }
   .field:last-child { margin-bottom: 0; }
 
@@ -2152,8 +2156,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                 <span class="char-warning" id="metaWaCharWarning">⚠ Over limit</span>
               </span>
             </div>
-            <textarea id="metaWaWording" style="height:120px;" placeholder="Write the WhatsApp campaign message... use *text* for bold"></textarea>
-            <div class="field-hint">Tip: wrap text with asterisks for <strong>*bold*</strong> — sama seperti format bold di WhatsApp.</div>
+            <div class="fmt-toolbar"><button type="button" class="fmt-btn" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="waFormat(this,'*')"><strong>B</strong></button><button type="button" class="fmt-btn" title="Italic / miring (Ctrl+I)" onmousedown="event.preventDefault()" onclick="waFormat(this,'_')"><em>I</em></button></div>
+            <textarea id="metaWaWording" style="height:120px;" placeholder="Write the WhatsApp campaign message... use *text* for bold, _text_ for italic"></textarea>
+            <div class="field-hint">Tip: blok teks lalu klik <strong>B</strong> (bold) atau <em>I</em> (miring), atau ketik manual <strong>*bold*</strong> dan <em>_miring_</em> — sama seperti format WhatsApp.</div>
           </div>
         </div>
 
@@ -4663,8 +4668,9 @@ function createWlContentSectionHTML(id, data) {
             <span class="char-warning wl-wordingWarning">⚠ Over limit</span>
           </span>
         </div>
-        <textarea class="wl-wording" style="height:100px;" maxlength="3000" placeholder="Type the campaign wording... use *text* for bold" oninput="updateWlSectionWordingCount(${id})">${escapeHtml(data.wording)}</textarea>
-        <div class="field-hint">Tip: wrap text with asterisks for <strong>*bold*</strong> — sama seperti format bold di WhatsApp.</div>
+        <div class="fmt-toolbar"><button type="button" class="fmt-btn" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="waFormat(this,'*')"><strong>B</strong></button><button type="button" class="fmt-btn" title="Italic / miring (Ctrl+I)" onmousedown="event.preventDefault()" onclick="waFormat(this,'_')"><em>I</em></button></div>
+        <textarea class="wl-wording" style="height:100px;" maxlength="3000" placeholder="Type the campaign wording... use *text* for bold, _text_ for italic" oninput="updateWlSectionWordingCount(${id})">${escapeHtml(data.wording)}</textarea>
+        <div class="field-hint">Tip: blok teks lalu klik <strong>B</strong> (bold) atau <em>I</em> (miring), atau ketik manual <strong>*bold*</strong> dan <em>_miring_</em> — sama seperti format WhatsApp.</div>
       </div>
 
       <div class="field">
@@ -4830,7 +4836,8 @@ function createWlCardHTML(id, data) {
 
       <div class="field">
         <label>Promo Wording</label>
-        <textarea class="wc-promoWording" style="height:70px;" placeholder="Promo wording for this card... use *text* for bold">${escapeHtml(data.promoWording)}</textarea>
+        <div class="fmt-toolbar"><button type="button" class="fmt-btn" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="waFormat(this,'*')"><strong>B</strong></button><button type="button" class="fmt-btn" title="Italic / miring (Ctrl+I)" onmousedown="event.preventDefault()" onclick="waFormat(this,'_')"><em>I</em></button></div>
+        <textarea class="wc-promoWording" style="height:70px;" placeholder="Promo wording for this card... use *text* for bold, _text_ for italic">${escapeHtml(data.promoWording)}</textarea>
       </div>
 
       <div class="field-row">
@@ -6487,17 +6494,20 @@ function buildPdfDocument(campaignData, imageMap, overlay, JsPDF, previewElement
 
   // Splits a wording string on WhatsApp-style *bold* markers into
   // { text, bold } segments. Markers don't cross line breaks.
-  function parseBoldSegments(str) {
+  function parseBoldSegments(str, bold, italic) {
+    bold = !!bold; italic = !!italic;
     const segments = [];
-    const regex = /\*([^*\n]+)\*/g;
+    // *bold* and _italic_ (underscore only at word boundaries so URLs / snake_case stay intact).
+    const regex = /\*([^*\n]+)\*|(?<![A-Za-z0-9])_([^_\n]+)_(?![A-Za-z0-9])/g;
     let lastIndex = 0;
     let m;
     while ((m = regex.exec(str)) !== null) {
-      if (m.index > lastIndex) segments.push({ text: str.slice(lastIndex, m.index), bold: false });
-      segments.push({ text: m[1], bold: true });
+      if (m.index > lastIndex) segments.push({ text: str.slice(lastIndex, m.index), bold: bold, italic: italic });
+      if (m[1] !== undefined) parseBoldSegments(m[1], true, italic).forEach(x => segments.push(x));
+      else parseBoldSegments(m[2], bold, true).forEach(x => segments.push(x));
       lastIndex = regex.lastIndex;
     }
-    if (lastIndex < str.length) segments.push({ text: str.slice(lastIndex), bold: false });
+    if (lastIndex < str.length) segments.push({ text: str.slice(lastIndex), bold: bold, italic: italic });
     return segments;
   }
 
@@ -6516,12 +6526,23 @@ function buildPdfDocument(campaignData, imageMap, overlay, JsPDF, previewElement
     const baseStyle = tok.bold ? 'bold' : 'normal';
     const segments = splitTextForEmojiFont(tok.text);
     let curX = x;
+    // Outfit ships no italic face, so italic is a shear (about the baseline)
+    // applied to the text only; glyph widths stay the same as upright text.
+    const slant = tok.italic && !/^\s+$/.test(tok.text);
+    if (slant) {
+      const kk = pdf.internal.scaleFactor;
+      const basePt = (pdf.internal.pageSize.getHeight() - yPos) * kk;
+      const SHEAR = 0.2;
+      pdf.saveGraphicsState();
+      pdf.setCurrentTransformationMatrix(new pdf.Matrix(1, 0, SHEAR, 1, -SHEAR * basePt, 0));
+    }
     segments.forEach(seg => {
       pdf.setFont(seg.emoji ? 'NotoEmojiMono' : 'Outfit', seg.emoji ? 'normal' : baseStyle);
       pdf.setFontSize(fontSize);
       pdf.text(seg.text, curX, yPos);
       curX += pdf.getTextWidth(seg.text);
     });
+    if (slant) pdf.restoreGraphicsState();
     return curX - x;
   }
 
@@ -6548,7 +6569,7 @@ function buildPdfDocument(campaignData, imageMap, overlay, JsPDF, previewElement
       const segments = parseBoldSegments(hardLine);
       const tokens = [];
       segments.forEach(seg => {
-        (seg.text.split(/(\s+)/) || []).forEach(p => { if (p.length > 0) tokens.push({ text: p, bold: seg.bold }); });
+        (seg.text.split(/(\s+)/) || []).forEach(p => { if (p.length > 0) tokens.push({ text: p, bold: seg.bold, italic: seg.italic }); });
       });
 
       const wrappedLines = [];
@@ -7716,12 +7737,68 @@ function waIconLink(color) {
   return `<svg class="wa-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6"></path><path d="M11 5.5l1-1a4 4 0 015.6 5.6l-1.6 1.6"></path><path d="M13 18.5l-1 1a4 4 0 01-5.6-5.6l1.6-1.6"></path></svg>`;
 }
 
+// Toolbar helper for Wording fields: wraps / unwraps the selected text with a
+// WhatsApp marker ('*' = bold, '_' = italic). Markers never cross line breaks,
+// so a multi-line selection is wrapped line by line. With no selection it
+// inserts an empty pair and puts the cursor between them.
+function waFormat(btnOrTa, marker) {
+  const ta = (btnOrTa.tagName === 'TEXTAREA') ? btnOrTa : btnOrTa.closest('.field').querySelector('textarea');
+  if (!ta) return;
+  const v = ta.value;
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  const m = marker, ml = m.length;
+  let out, newA, newB;
+  if (a === b) {
+    out = v.slice(0, a) + m + m + v.slice(b);
+    newA = newB = a + ml;
+  } else {
+    // ignore trailing newline/space in the selection
+    while (b > a && /[\s]/.test(v[b - 1])) b--;
+    const sel = v.slice(a, b);
+    const wrappedOutside = v.slice(a - ml, a) === m && v.slice(b, b + ml) === m;
+    const wrappedInside = sel.length > 2 * ml && sel.startsWith(m) && sel.endsWith(m) && sel.indexOf('\n') === -1;
+    if (wrappedOutside) {
+      out = v.slice(0, a - ml) + sel + v.slice(b + ml);
+      newA = a - ml; newB = b - ml;
+    } else if (wrappedInside) {
+      const inner = sel.slice(ml, -ml);
+      out = v.slice(0, a) + inner + v.slice(b);
+      newA = a; newB = a + inner.length;
+    } else {
+      const wrapped = sel.split('\n').map(line => {
+        if (line.trim() === '') return line;
+        const lead = line.match(/^\s*/)[0], trail = line.match(/\s*$/)[0];
+        return lead + m + line.trim() + m + trail;
+      }).join('\n');
+      out = v.slice(0, a) + wrapped + v.slice(b);
+      newA = a; newB = a + wrapped.length;
+    }
+  }
+  ta.value = out;
+  ta.focus();
+  ta.setSelectionRange(newA, newB);
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// Ctrl/Cmd+B and Ctrl/Cmd+I inside any Wording textarea that has the toolbar.
+document.addEventListener('keydown', function(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  const t = e.target;
+  if (!t || t.tagName !== 'TEXTAREA') return;
+  if (!(t.classList.contains('wl-wording') || t.classList.contains('wc-promoWording') || t.id === 'metaWaWording')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'b') { e.preventDefault(); waFormat(t, '*'); }
+  else if (k === 'i') { e.preventDefault(); waFormat(t, '_'); }
+});
+
 // Renders wording text for the WhatsApp mockup: escapes HTML, then converts
 // WhatsApp-style *bold* markers into real <strong> tags so the preview matches
 // how WhatsApp itself will render the message.
 function renderWaWordingHtml(text) {
   const escaped = escapeHtml(text || '');
-  return escaped.replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');
+  return escaped
+    .replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^A-Za-z0-9])_([^_\n]+)_(?![A-Za-z0-9])/g, '$1<em>$2</em>');
 }
 
 // Cuts wording down to a short preview for the mockup card, breaking at a word
@@ -7732,6 +7809,9 @@ function truncateWaWording(text, maxLen) {
   if (lastSpace > maxLen * 0.6) cut = cut.slice(0, lastSpace);
   const asteriskCount = (cut.match(/\*/g) || []).length;
   if (asteriskCount % 2 === 1) cut = cut.slice(0, cut.lastIndexOf('*'));
+  const underscoreCount = (cut.match(/(^|[^A-Za-z0-9])_(?=[^_\s])/g) || []).length
+    - (cut.match(/[^\s_]_(?![A-Za-z0-9])/g) || []).length;
+  if (underscoreCount > 0) cut = cut.slice(0, cut.lastIndexOf('_'));
   return cut.replace(/\s+$/, '');
 }
 
