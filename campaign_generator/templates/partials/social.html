@@ -1,0 +1,113 @@
+<div id="medsos-form" style="display:none;">
+    <div id="medsosEditingRibbon" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+      <span>Sedang mengubah campaign tersimpan — membuat preview akan <strong>memperbarui</strong> entri yang ada (file Drive + baris History).</span>
+      <button type="button" class="icon-btn" onclick="stopEditingMode('medsos')" style="flex-shrink:0;">Start New Instead</button>
+    </div>
+    <div class="main-grid">
+
+      <!-- FORM COLUMN -->
+      <div class="form-col">
+
+        <!-- Section 1: Brand & MID -->
+        <div class="card">
+          <div class="card-title">Informasi brand</div>
+          <div class="field">
+            <label>Cari brand <span class="required">*</span></label>
+            <div class="brand-search-wrap">
+              <input type="text" id="medsosBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchMedsos()" onfocus="handleBrandSearchMedsos()">
+              <div class="brand-search-results" id="medsosBrandSearchResults"></div>
+            </div>
+            <div class="brand-selected-tag" id="medsosBrandSelectedTag">
+              <span id="medsosBrandSelectedText"></span>
+              <button class="brand-clear-btn" onclick="clearSelectedBrandMedsos()">Clear</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Nama brand <span class="required">*</span></label>
+            <input type="text" id="medsosBrandName" placeholder="Auto-filled from search, or type manually">
+          </div>
+          <div class="field">
+            <label>MID <span class="required">*</span></label>
+            <input type="text" id="medsosMid" placeholder="Auto-filled">
+          </div>
+        </div>
+
+        <!-- Section 2: Detail campaign -->
+        <div class="card">
+          <div class="card-title">Detail campaign</div>
+          <div class="field">
+            <label>Nomor Invoice</label>
+            <input type="text" id="medsosInvoiceNumber" placeholder="e.g. 13615">
+          </div>
+          <div class="field">
+            <label>Goal Campaign</label>
+            <select class="preset-select" onchange="onPresetSelectChange(this, 'medsosGoal')">
+              <option value="">Pilih cepat...</option>
+              <option value="Message">Message</option>
+              <option value="Awareness">Awareness</option>
+              <option value="Traffic">Traffic</option>
+              <option value="Conversion">Conversion</option>
+              <option value="__manual__">Isi Manual</option>
+            </select>
+            <div class="manual-wrap" style="display:none;">
+              <input type="text" id="medsosGoal" placeholder="e.g. Awareness, Traffic, Conversion">
+              <a href="javascript:void(0)" class="preset-back-link" onclick="revertToPresetSelect(this)">↩ Pilih dari daftar</a>
+            </div>
+          </div>
+          <div class="field">
+            <label>Periode campaign</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div style="position:relative;">
+                <input type="text" id="medsosStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <button type="button" class="date-picker-btn" onclick="openDatePicker('medsosStartDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" id="medsosStartDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('medsosStartDate')" tabindex="-1">
+              </div>
+              <div style="position:relative;">
+                <input type="text" id="medsosEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <button type="button" class="date-picker-btn" onclick="openDatePicker('medsosEndDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" id="medsosEndDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('medsosEndDate')" tabindex="-1">
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Placement</label>
+            <input type="text" id="medsosPlacement" placeholder="e.g. Instagram Feed, Facebook Feed">
+          </div>
+          <div class="field">
+            <label>Link Fanpage</label>
+            <input type="url" id="medsosLinkFanpage" placeholder="https://facebook.com/yourpage">
+          </div>
+        </div>
+
+        <!-- Section 3: Campaign Content (dynamic, repeatable) — each section now
+             carries its own Customer Journey Key Visual + Caption (see
+             createMedsosContentSectionHTML) instead of one shared per campaign. -->
+        <div id="medsosContentList"></div>
+
+        <div class="add-section-row">
+          <button class="btn-add-section" onclick="addMedsosContentSection()">+ Add Campaign Content Section</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="generateCampaignMedsos()">▶ Generate</button>
+          <button class="btn btn-secondary" onclick="resetFormMedsos()">⟲ Reset</button>
+        </div>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <div class="preview-panel">
+        <h3>Preview campaign</h3>
+        <div class="preview-content" id="medsosPreview">
+          <div class="preview-empty">
+            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.
+          </div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-primary btn-full" onclick="previewPDF('medsos')">Lihat PDF</button>
+          <button class="btn btn-secondary btn-full" id="sendEmailBtn-medsos" onclick="sendEmailWithPdf('medsos')">Kirim email</button>
+          <button class="btn btn-secondary btn-full" onclick="downloadJSONMedsos()">⬇ Download JSON</button>
+          <button class="btn btn-secondary btn-full" onclick="copyPreviewMedsos()">⧉ Copy Preview</button>
+        </div>
+      </div>
+    </div>
+  </div>

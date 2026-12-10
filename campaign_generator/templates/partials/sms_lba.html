@@ -1,0 +1,85 @@
+<div id="sms-lba-form" style="display:none;">
+    <div id="lbaEditingRibbon" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+      <span>Sedang mengubah campaign tersimpan — membuat preview akan <strong>memperbarui</strong> entri yang ada (file Drive + baris History).</span>
+      <button type="button" class="icon-btn" onclick="stopEditingMode('lba')" style="flex-shrink:0;">Start New Instead</button>
+    </div>
+    <div class="main-grid">
+
+      <!-- FORM COLUMN -->
+      <div class="form-col">
+
+        <!-- Section 1: Brand & MID -->
+        <div class="card">
+          <div class="card-title">Informasi brand</div>
+          <div class="field">
+            <label>Cari brand <span class="required">*</span></label>
+            <div class="brand-search-wrap">
+              <input type="text" id="lbaBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchLba()" onfocus="handleBrandSearchLba()">
+              <div class="brand-search-results" id="lbaBrandSearchResults"></div>
+            </div>
+            <div class="brand-selected-tag" id="lbaBrandSelectedTag">
+              <span id="lbaBrandSelectedText"></span>
+              <button class="brand-clear-btn" onclick="clearSelectedBrandLba()">Clear</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Nama brand <span class="required">*</span></label>
+            <input type="text" id="lbaBrandName" placeholder="Auto-filled from search, or type manually">
+          </div>
+          <div class="field">
+            <label>MID <span class="required">*</span></label>
+            <input type="text" id="lbaMid" placeholder="Auto-filled">
+          </div>
+        </div>
+
+        <!-- Section 2: Detail campaign -->
+        <div class="card">
+          <div class="card-title">Detail campaign</div>
+          <div class="field">
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="lbaSubtypeLBA" class="type-btn active" onclick="selectLbaGlobalSubType('LBA')" style="flex:1;">LBA</button>
+              <button type="button" id="lbaSubtypeTargeted" class="type-btn" onclick="selectLbaGlobalSubType('Targeted')" style="flex:1;">Targeted</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Nomor Invoice</label>
+              <input type="text" id="lbaInvoiceNumber" placeholder="e.g. 13615">
+            </div>
+            <div class="field">
+              <label>Harga Impression</label>
+              <input type="text" id="lbaPriceImpression" placeholder="e.g. Rp 150" oninput="formatRupiahInput(this)">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Campaign Content (dynamic, repeatable) -->
+        <div id="lbaContentList"></div>
+
+        <div class="add-section-row">
+          <button class="btn-add-section" onclick="addLbaContentSection()">+ Add Campaign Content Section</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="generateCampaignLba()">▶ Generate</button>
+          <button class="btn btn-secondary" onclick="resetFormLba()">⟲ Reset</button>
+        </div>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <div class="preview-panel">
+        <h3>Preview campaign</h3>
+        <div class="preview-content" id="lbaPreview">
+          <div class="preview-empty">
+            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.
+          </div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-primary btn-full" onclick="previewPDF('lba')">Lihat PDF</button>
+          <button class="btn btn-secondary btn-full" id="sendEmailBtn-lba" onclick="sendEmailWithPdf('lba')">Kirim email</button>
+          <button class="btn btn-secondary btn-full" onclick="downloadJSONLba()">⬇ Download JSON</button>
+          <button class="btn btn-secondary btn-full" onclick="copyPreviewLba()">⧉ Copy Preview</button>
+        </div>
+      </div>
+    </div>
+  </div>

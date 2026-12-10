@@ -1,0 +1,212 @@
+<div id="kuponku-meta-form" style="display:none;">
+    <div id="metaEditingRibbon" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+      <span>Sedang mengubah campaign tersimpan — membuat preview akan <strong>memperbarui</strong> entri yang ada (file Drive + baris History).</span>
+      <button type="button" class="icon-btn" onclick="stopEditingMode('meta')" style="flex-shrink:0;">Start New Instead</button>
+    </div>
+    <div class="main-grid">
+
+      <!-- FORM COLUMN -->
+      <div class="form-col">
+
+        <!-- Informasi brand -->
+        <div class="card">
+          <div class="card-title">Informasi brand</div>
+
+          <div class="field">
+            <label>Cari brand <span class="required">*</span></label>
+            <div class="brand-search-wrap">
+              <input type="text" id="metaBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchMeta()" onfocus="handleBrandSearchMeta()">
+              <div class="brand-search-results" id="metaBrandSearchResults"></div>
+            </div>
+            <div class="brand-selected-tag" id="metaBrandSelectedTag">
+              <span id="metaBrandSelectedText"></span>
+              <button class="brand-clear-btn" onclick="clearSelectedBrandMeta()">Clear</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Nama brand <span class="required">*</span></label>
+            <input type="text" id="metaBrandName" placeholder="Auto-filled from search, or type manually">
+          </div>
+
+          <div class="field">
+            <label>MID <span class="required">*</span></label>
+            <input type="text" id="metaMid" placeholder="Auto-filled">
+          </div>
+
+          <div class="field">
+            <label>Brand Masking <span class="required">*</span></label>
+            <input type="text" id="metaBrandMasking" placeholder="Auto-filled">
+          </div>
+        </div>
+
+        <!-- Detail campaign -->
+        <div class="card">
+          <div class="card-title">Detail campaign</div>
+          <div class="field">
+            <label>Periode campaign <span class="required">*</span></label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div style="position:relative;">
+                <input type="text" id="metaStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <button type="button" class="date-picker-btn" onclick="openDatePicker('metaStartDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" id="metaStartDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('metaStartDate')" tabindex="-1">
+              </div>
+              <div style="position:relative;">
+                <input type="text" id="metaEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <button type="button" class="date-picker-btn" onclick="openDatePicker('metaEndDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" id="metaEndDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('metaEndDate')" tabindex="-1">
+              </div>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Metode pembayaran</label>
+              <select class="preset-select" onchange="onPresetSelectChange(this, 'metaPaymentMethod')">
+                <option value="">Pilih cepat...</option>
+                <option value="Credit Limit">Credit Limit</option>
+                <option value="Prepaid">Prepaid</option>
+                <option value="Credit Limit (Deposit)">Credit Limit (Deposit)</option>
+                <option value="__manual__">Isi Manual</option>
+              </select>
+              <div class="manual-wrap" style="display:none;">
+                <input type="text" id="metaPaymentMethod" placeholder="e.g. Prepaid">
+                <a href="javascript:void(0)" class="preset-back-link" onclick="revertToPresetSelect(this)">↩ Pilih dari daftar</a>
+              </div>
+            </div>
+            <div class="field">
+              <label>Location</label>
+              <select class="preset-select" onchange="onPresetSelectChange(this, 'metaLocation')">
+                <option value="">Pilih cepat...</option>
+                <option value="All Store">All Store</option>
+                <option value="__manual__">Isi Manual</option>
+              </select>
+              <div class="manual-wrap" style="display:none;">
+                <input type="text" id="metaLocation" placeholder="e.g. Jakarta, Bandung">
+                <a href="javascript:void(0)" class="preset-back-link" onclick="revertToPresetSelect(this)">↩ Pilih dari daftar</a>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Max Redeem</label>
+            <input type="text" id="metaMaxRedeem" placeholder="e.g. 500 redemptions">
+          </div>
+        </div>
+
+        <!-- Meta Ads -->
+        <div class="card">
+          <div class="card-title">Meta Ads</div>
+          <div class="field">
+            <label>Key Visual (URL)</label>
+            <input type="url" id="metaAdsKeyVisual" placeholder="https://example.com/image.jpg">
+          </div>
+          <div class="field">
+            <label>Caption</label>
+            <textarea id="metaAdsCaption" style="height:80px;" placeholder="Write the ad caption..."></textarea>
+          </div>
+          <div class="field">
+            <div class="field-header">
+              <label>Pretext</label>
+              <span class="char-count" id="metaAdsPretextCount">0/80</span>
+            </div>
+            <textarea id="metaAdsPretext" style="height:60px;" maxlength="80" placeholder="Write the pretext..." oninput="document.getElementById('metaAdsPretextCount').textContent = this.value.length + '/80'"></textarea>
+          </div>
+        </div>
+
+        <!-- WhatsApp -->
+        <div class="card">
+          <div class="card-title">WhatsApp</div>
+          <div class="field">
+            <label>Campaign Image (URL)</label>
+            <input type="url" id="metaWaImage" placeholder="https://example.com/image.jpg">
+          </div>
+          <div class="field">
+            <div class="field-header">
+              <label>Release Content</label>
+              <span>
+                <span class="char-count" id="metaWaCharCount">0/950</span>
+                <span class="char-warning" id="metaWaCharWarning">Melebihi batas</span>
+              </span>
+            </div>
+            <div class="fmt-toolbar"><button type="button" class="fmt-btn" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="waFormat(this,'*')"><strong>B</strong></button><button type="button" class="fmt-btn" title="Italic / miring (Ctrl+I)" onmousedown="event.preventDefault()" onclick="waFormat(this,'_')"><em>I</em></button></div>
+            <textarea id="metaWaWording" style="height:120px;" placeholder="Write the WhatsApp campaign message... use *text* for bold, _text_ for italic"></textarea>
+            <div class="field-hint">Tip: blok teks lalu klik <strong>B</strong> (bold) atau <em>I</em> (miring), atau ketik manual <strong>*bold*</strong> dan <em>_miring_</em> — sama seperti format WhatsApp.</div>
+          </div>
+        </div>
+
+        <!-- Flow -->
+        <div class="card">
+          <div class="card-title">Alur</div>
+          <div class="field">
+            <label>Campaign Image (URL)</label>
+            <input type="url" id="metaFlowImage" placeholder="https://example.com/image.jpg">
+          </div>
+          <div class="field">
+            <label>Flow Title</label>
+            <input type="text" id="metaFlowHighlight" placeholder="e.g. FREE 1 JAM">
+          </div>
+          <div class="field">
+            <label>Flow Description</label>
+            <textarea id="metaFlowWording" style="height:90px;" placeholder="Write the promo screen wording..."></textarea>
+          </div>
+        </div>
+
+        <!-- After Validation -->
+        <div class="card">
+          <div class="card-title">Setelah validasi</div>
+          <div class="field">
+            <label>Redeem Content</label>
+            <textarea id="metaValidationSuccess" style="height:70px;" placeholder="Message shown when validation succeeds..."></textarea>
+          </div>
+          <div class="field">
+            <label>Expired/Ended Content</label>
+            <textarea id="metaValidationFailed" style="height:70px;" placeholder="Message shown when validation fails..."></textarea>
+          </div>
+        </div>
+
+        <!-- Customer Journey -->
+        <div class="card">
+          <div class="card-title">Customer Journey</div>
+          <div class="field">
+            <label>Nama Instagram</label>
+            <input type="text" id="cjInstagramName" placeholder="@namainstagram">
+          </div>
+          <div class="field">
+            <label>URL Key Visual <span style="font-weight:400; color:#9ca3af;">(untuk mockup Meta Ads)</span></label>
+            <input type="url" id="cjKeyVisual" placeholder="https://example.com/image.jpg">
+          </div>
+          <div class="field">
+            <div class="field-header">
+              <label>Caption</label>
+              <span class="char-count" id="cjCaptionCount">0/44</span>
+            </div>
+            <textarea id="cjCaption" style="height:60px;" maxlength="44" placeholder="Short caption (max 44 characters)..." oninput="document.getElementById('cjCaptionCount').textContent = this.value.length + '/44'"></textarea>
+          </div>
+          <div class="field">
+            <label>Link CTA (URL)</label>
+            <input type="url" id="cjLinkCta" placeholder="https://example.com/cta">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="generateCampaignMeta()">▶ Generate</button>
+          <button class="btn btn-secondary" onclick="resetFormMeta()">⟲ Reset</button>
+        </div>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <div class="preview-panel">
+        <h3>Preview campaign</h3>
+        <div class="preview-content" id="metaPreview">
+          <div class="preview-empty">
+            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.
+          </div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-primary btn-full" onclick="previewPDF('meta')">Lihat PDF</button>
+          <button class="btn btn-secondary btn-full" id="sendEmailBtn-meta" onclick="sendEmailWithPdf('meta')">Kirim email</button>
+          <button class="btn btn-secondary btn-full" onclick="downloadJSONMeta()">⬇ Download JSON</button>
+          <button class="btn btn-secondary btn-full" onclick="copyPreviewMeta()">⧉ Copy Preview</button>
+        </div>
+      </div>
+    </div>
+  </div>

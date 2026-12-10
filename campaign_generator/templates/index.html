@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="skip-link" href="#campaign-workspace">Lewati navigasi</a>
+<div class="workspace-shell">
+  <aside class="workspace-sidebar">
+    <div class="workspace-brand"><span class="brand-mark" aria-hidden="true">k.</span><div><strong>kuponku</strong><span>Campaign Generator</span></div></div>
+    <nav class="workspace-nav" aria-label="Jenis campaign">
+      <p class="nav-label">CAMPAIGN</p>
+        <button type="button" class="type-btn" id="btn-performax" onclick="selectCampaignType('performax')"><span class="nav-index" aria-hidden="true">01</span><span>Performax</span></button>
+        <button type="button" class="type-btn" id="btn-kuponku-sms" onclick="selectCampaignType('kuponku-sms')"><span class="nav-index" aria-hidden="true">02</span><span>Kuponku SMS</span></button>
+        <button type="button" class="type-btn" id="btn-kuponku-meta" onclick="selectCampaignType('kuponku-meta')"><span class="nav-index" aria-hidden="true">03</span><span>Kuponku Meta</span></button>
+        <button type="button" class="type-btn" id="btn-whatsapp-lba" onclick="selectCampaignType('whatsapp-lba')"><span class="nav-index" aria-hidden="true">04</span><span>WhatsApp LBA/TGT</span></button>
+        <button type="button" class="type-btn" id="btn-sms-lba" onclick="selectCampaignType('sms-lba')"><span class="nav-index" aria-hidden="true">05</span><span>SMS LBA/TGT</span></button>
+        <button type="button" class="type-btn" id="btn-medsos" onclick="selectCampaignType('medsos')"><span class="nav-index" aria-hidden="true">06</span><span>Medsos</span></button>
+      <div class="nav-utilities">
+        <p class="nav-label">KELOLA</p>
+        <button type="button" class="type-btn" id="btn-history" onclick="selectCampaignType('history')"><span class="nav-index" aria-hidden="true">&#8627;</span><span>Riwayat campaign</span></button>
+        <button type="button" class="type-btn" id="btn-database" onclick="selectCampaignType('database')"><span class="nav-index" aria-hidden="true">&#8627;</span><span>Koneksi data</span></button>
+      </div>
+    </nav>
+    <div class="sidebar-note">Dari brief ke visual.<br><span>Siapkan materi campaign dalam satu tempat.</span></div>
+  </aside>
+  <main class="workspace-main" id="campaign-workspace" tabindex="-1">
+    <header class="workspace-header">
+      <p class="workspace-breadcrumb">Campaign Generator <span aria-hidden="true">/</span> <span id="workspace-section">Campaign</span></p>
+      <h1 id="workspace-title">Performax</h1>
+      <p id="workspace-description">Satu brief untuk beberapa channel. Lengkapi informasi, lalu buat preview campaign.</p>
+    </header>
+    <div class="workspace-content">
+  {% include "partials/performax.html" %}
+
+  <!-- Database Tab: Google Sheets + Campaign History connection settings -->
+  {% include "partials/database.html" %}
+
+  <!-- Campaign History Tab (shows all campaigns generated, across all types) -->
+  {% include "partials/history.html" %}
+
+  <!-- Kuponku SMS Form -->
+  {% include "partials/sms.html" %}
+
+  <!-- Kuponku Meta Form -->
+  {% include "partials/meta.html" %}
+
+  <!-- SMS LBA/TGT Form -->
+  {% include "partials/sms_lba.html" %}
+
+  <!-- Medsos Form -->
+  {% include "partials/social.html" %}
+
+  <!-- WhatsApp LBA/TGT Form -->
+  {% include "partials/whatsapp.html" %}
+
+  <!-- Placeholder -->
+  <div class="other-placeholder" id="other-campaign-placeholder">
+    Pilih channel campaign untuk memulai.
+  </div>
+
+    </div>
+    <footer class="workspace-footer">Kuponku &middot; Campaign operations</footer>
+  </main>
+</div>
+{% endblock %}

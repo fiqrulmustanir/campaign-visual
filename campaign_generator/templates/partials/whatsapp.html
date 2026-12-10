@@ -1,0 +1,162 @@
+<div id="whatsapp-lba-form" style="display:none;">
+    <div id="wlEditingRibbon" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+      <span>Sedang mengubah campaign tersimpan — membuat preview akan <strong>memperbarui</strong> entri yang ada (file Drive + baris History).</span>
+      <button type="button" class="icon-btn" onclick="stopEditingMode('wl')" style="flex-shrink:0;">Start New Instead</button>
+    </div>
+    <div class="main-grid">
+
+      <!-- FORM COLUMN -->
+      <div class="form-col">
+
+        <!-- Section 1: Brand & MID -->
+        <div class="card">
+          <div class="card-title">Informasi brand</div>
+          <div class="field">
+            <label>Cari brand <span class="required">*</span></label>
+            <div class="brand-search-wrap">
+              <input type="text" id="wlBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchWl()" onfocus="handleBrandSearchWl()">
+              <div class="brand-search-results" id="wlBrandSearchResults"></div>
+            </div>
+            <div class="brand-selected-tag" id="wlBrandSelectedTag">
+              <span id="wlBrandSelectedText"></span>
+              <button class="brand-clear-btn" onclick="clearSelectedBrandWl()">Clear</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Nama brand <span class="required">*</span></label>
+            <input type="text" id="wlBrandName" placeholder="Auto-filled from search, or type manually">
+          </div>
+          <div class="field">
+            <label>MID <span class="required">*</span></label>
+            <input type="text" id="wlMid" placeholder="Auto-filled">
+          </div>
+        </div>
+
+        <!-- Section 2: Detail campaign -->
+        <div class="card">
+          <div class="card-title">Detail campaign</div>
+          <div class="field">
+            <label>Masking</label>
+            <select class="preset-select" onchange="onPresetSelectChange(this, 'wlMasking')">
+              <option value="">Pilih cepat...</option>
+              <option value="Telkomsel Promo &amp; Rewards">Telkomsel Promo &amp; Rewards</option>
+              <option value="__manual__">Isi Manual</option>
+            </select>
+            <div class="manual-wrap" style="display:none;">
+              <input type="text" id="wlMasking" placeholder="e.g. Telkomsel Promo &amp; Rewards">
+              <a href="javascript:void(0)" class="preset-back-link" onclick="revertToPresetSelect(this)">↩ Pilih dari daftar</a>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Nomor Invoice</label>
+              <input type="text" id="wlInvoiceNumber" placeholder="e.g. 13615">
+            </div>
+            <div class="field">
+              <label>Harga Per Impression</label>
+              <input type="text" id="wlPriceImpression" placeholder="e.g. Rp 150" oninput="formatRupiahInput(this)">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Budget</label>
+              <input type="text" id="wlBudget" placeholder="e.g. Rp 5.000.000" oninput="formatRupiahInput(this)">
+            </div>
+            <div class="field">
+              <label>Jumlah Impression</label>
+              <input type="text" id="wlImpression" placeholder="e.g. 100000">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Nomor UAT</label>
+              <input type="text" id="wlUatNumber" placeholder="e.g. 08123456789">
+            </div>
+            <div class="field">
+              <label>Nomor Whitelist</label>
+              <input type="text" id="wlWhitelistNumber" placeholder="e.g. 08123456789">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Campaign Type + Format -->
+        <div class="card">
+          <div class="card-title">Tipe Campaign</div>
+          <div class="field">
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="type-btn" id="btn-wl-type-LBA" onclick="selectWlType('LBA')" style="flex:1;">LBA</button>
+              <button type="button" class="type-btn" id="btn-wl-type-Targeted" onclick="selectWlType('Targeted')" style="flex:1;">Targeted</button>
+            </div>
+          </div>
+          <div class="field">
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="type-btn" id="btn-wl-format-Reguler" onclick="selectWlFormat('Reguler')" style="flex:1;">Reguler</button>
+              <button type="button" class="type-btn" id="btn-wl-format-Carrousel" onclick="selectWlFormat('Carrousel')" style="flex:1;">Carrousel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Profiling (Targeted only) -->
+        <div class="card" id="wlProfilingSection" style="display:none;">
+          <div class="card-title">Profiling <span style="font-weight:400; color:#9ca3af; font-size:12px;">(kosongkan jika tidak perlu)</span></div>
+          <div class="field-row">
+            <div class="field">
+              <label>Gender</label>
+              <select id="wlProfilingGender">
+                <option value="">-</option>
+                <option value="Pria">Pria</option>
+                <option value="Wanita">Wanita</option>
+                <option value="Pria & Wanita">Pria & Wanita</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Usia</label>
+              <input type="text" id="wlProfilingAge" placeholder="e.g. 18-35">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>ARPU</label>
+              <input type="text" id="wlProfilingArpu" placeholder="e.g. High">
+            </div>
+            <div class="field">
+              <label>Operating System</label>
+              <input type="text" id="wlProfilingOs" placeholder="e.g. Android, iOS">
+            </div>
+          </div>
+          <div class="field">
+            <label>Card Brand</label>
+            <input type="text" id="wlProfilingCardBrand" placeholder="e.g. Visa, Mastercard">
+          </div>
+        </div>
+
+        <!-- Section 5: Campaign Content (dynamic, repeatable — one per lokasi) -->
+        <div id="wlContentList"></div>
+        <div class="add-section-row">
+          <button class="btn-add-section" onclick="addWlContentSection()">+ Add Campaign Content Section</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="generateCampaignWl()">▶ Generate</button>
+          <button class="btn btn-secondary" onclick="resetFormWl()">⟲ Reset</button>
+        </div>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <div class="preview-panel">
+        <h3>Preview campaign</h3>
+        <div class="preview-content" id="wlPreview">
+          <div class="preview-empty">
+            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.
+          </div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-primary btn-full" onclick="previewPDF('wl')">Lihat PDF</button>
+          <button class="btn btn-secondary btn-full" id="sendEmailBtn-wl" onclick="sendEmailWithPdf('wl')">Kirim email</button>
+          <button class="btn btn-secondary btn-full" onclick="downloadJSONWl()">⬇ Download JSON</button>
+          <button class="btn btn-secondary btn-full" onclick="copyPreviewWl()">⧉ Copy Preview</button>
+        </div>
+      </div>
+    </div>
+  </div>

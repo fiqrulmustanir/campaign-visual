@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campaign Generator - Kuponku</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/campaign.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
+  <script defer src="{{ url_for('static', filename='vendor/jspdf.umd.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/twemoji.min.js"></script>
+</head>
+<body>
+  {% block content %}{% endblock %}
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
