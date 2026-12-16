@@ -10,7 +10,6 @@ export class EmailController {
   }
 
   getCampaignDataByKind(kind) {
-    if (kind === 'meta') return window.metaCampaignData;
     if (kind === 'lba') return window.lbaCampaignData;
     if (kind === 'medsos') return window.medsosCampaignData;
     if (kind === 'wl') return window.wlCampaignData;
@@ -19,7 +18,6 @@ export class EmailController {
   }
 
   getPreviewElementId(kind) {
-    if (kind === 'meta') return 'metaPreview';
     if (kind === 'lba') return 'lbaPreview';
     if (kind === 'medsos') return 'medsosPreview';
     if (kind === 'wl') return 'wlPreview';

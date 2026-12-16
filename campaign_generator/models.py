@@ -12,7 +12,6 @@ class Campaign:
 
     TYPES = {
         "Kuponku SMS": "kuponku-sms",
-        "Kuponku Meta": "kuponku-meta",
         "SMS LBA/TGT": "sms-lba",
         "SMS LBA": "sms-lba",
         "SMS Targeted": "sms-lba",

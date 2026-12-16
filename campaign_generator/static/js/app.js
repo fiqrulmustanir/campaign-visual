@@ -1,4 +1,4 @@
-import { actions } from './runtime.js';
+import { actions, state } from './runtime.js';
 import { PdfAssets } from './pdf-assets.js';
 import { FormController } from './controllers/form-controller.js';
 import { PerformaxController } from './controllers/performax-controller.js';
@@ -11,7 +11,7 @@ import { SmsLbaController } from './controllers/sms-lba-controller.js';
 import { SocialController } from './controllers/social-controller.js';
 import { SmsController } from './controllers/sms-controller.js';
 import { MockupRenderer } from './controllers/mockup-renderer.js';
-import { MetaController } from './controllers/meta-controller.js';
+import { RoleController } from './controllers/role-controller.js';
 
 /** Composition root; only HTML event handlers are exposed on window. */
 class CampaignApplication {
@@ -22,6 +22,21 @@ class CampaignApplication {
   }
 
   async start() {
+    if (!document.getElementById('campaign-workspace')) return;
+    const activeUsername = window.APP_CONFIG && window.APP_CONFIG.user && window.APP_CONFIG.user.username;
+    if (activeUsername && !window.__kuponkuFetchWrapped) {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = (input, init = {}) => {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.startsWith('/api/')) {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-Account-User')) headers.set('X-Account-User', activeUsername);
+          return origFetch(input, { ...init, headers });
+        }
+        return origFetch(input, init);
+      };
+      window.__kuponkuFetchWrapped = true;
+    }
     await new PdfAssets().load();
     this.register(new FormController());
     this.register(new PerformaxController());
@@ -34,18 +49,13 @@ class CampaignApplication {
     this.register(new SocialController());
     this.register(new SmsController());
     this.register(new MockupRenderer());
-    this.register(new MetaController());
+    this.register(new RoleController());
 
     Object.assign(window, actions);
-    window.editingHistoryId = { sms: null, meta: null, lba: null, medsos: null, wl: null, performax: null };
+    window.editingHistoryId = { sms: null, lba: null, medsos: null, wl: null, performax: null };
 
     document.addEventListener('input', event => {
       if (event.target && event.target.matches('textarea')) actions.autoResizeFlexibleField(event.target);
-      if (event.target && event.target.id) actions.syncPerformaxSharedInformation();
-    });
-
-    document.addEventListener('change', event => {
-      if (event.target && event.target.id) actions.syncPerformaxSharedInformation();
     });
 
     document.addEventListener('click', event => {
@@ -53,61 +63,33 @@ class CampaignApplication {
       if (resetButton) setTimeout(() => document.querySelectorAll('textarea').forEach(actions.autoResizeFlexibleField), 0);
     });
 
-    window.pdfBlobUrl = { sms: null, meta: null, lba: null, medsos: null, wl: null, performax: null };
+    window.pdfBlobUrl = { sms: null, lba: null, medsos: null, wl: null, performax: null };
 
-    window.pdfAutoSavePromise = { sms: null, meta: null, lba: null, medsos: null, wl: null, performax: null };
+    window.pdfAutoSavePromise = { sms: null, lba: null, medsos: null, wl: null, performax: null };
 
     document.addEventListener('click', function(e) {
-      const smsWrap = document.getElementById('brandSearchInput')?.closest('.brand-search-wrap');
-      if (smsWrap && !smsWrap.contains(e.target)) {
-        document.getElementById('brandSearchResults').classList.remove('show');
-      }
-      const metaWrap = document.getElementById('metaBrandSearchInput')?.closest('.brand-search-wrap');
-      if (metaWrap && !metaWrap.contains(e.target)) {
-        document.getElementById('metaBrandSearchResults').classList.remove('show');
-      }
-      const lbaWrap = document.getElementById('lbaBrandSearchInput')?.closest('.brand-search-wrap');
-      if (lbaWrap && !lbaWrap.contains(e.target)) {
-        document.getElementById('lbaBrandSearchResults').classList.remove('show');
-      }
-      const medsosWrap = document.getElementById('medsosBrandSearchInput')?.closest('.brand-search-wrap');
-      if (medsosWrap && !medsosWrap.contains(e.target)) {
-        document.getElementById('medsosBrandSearchResults').classList.remove('show');
-      }
-      const wlWrap = document.getElementById('wlBrandSearchInput')?.closest('.brand-search-wrap');
-      if (wlWrap && !wlWrap.contains(e.target)) {
-        document.getElementById('wlBrandSearchResults').classList.remove('show');
-      }
+      ['brandName', 'performaxBrandName', 'lbaBrandName', 'medsosBrandName', 'wlBrandName'].forEach(id => {
+        const input = document.getElementById(id);
+        const wrap = input?.closest('.brand-search-wrap');
+        const results = wrap?.querySelector('.brand-search-results');
+        if (wrap && results && !wrap.contains(e.target)) {
+          results.classList.remove('show');
+        }
+      });
     });
 
     document.addEventListener('keydown', function(e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
       const t = e.target;
       if (!t || t.tagName !== 'TEXTAREA') return;
-      if (!(t.classList.contains('wl-wording') || t.classList.contains('wc-promoWording') || t.id === 'metaWaWording')) return;
+      if (!(t.classList.contains('wl-wording') || t.classList.contains('wc-promoWording'))) return;
       const k = e.key.toLowerCase();
       if (k === 'b') { e.preventDefault(); actions.waFormat(t, '*'); }
       else if (k === 'i') { e.preventDefault(); actions.waFormat(t, '_'); }
     });
 
-    document.getElementById('metaWaWording').addEventListener('input', function() {
-      const length = this.value.length;
-      const countEl = document.getElementById('metaWaCharCount');
-      const warnEl = document.getElementById('metaWaCharWarning');
-      countEl.textContent = length + '/950';
-
-      if (length > 950) {
-        countEl.classList.add('over');
-        warnEl.style.display = 'inline';
-        this.style.borderColor = '#dc2626';
-      } else {
-        countEl.classList.remove('over');
-        warnEl.style.display = 'none';
-        this.style.borderColor = '#d1d5db';
-      }
-    });
-
     actions.selectCampaignType('performax');
+    actions.initUserRole();
 
     actions.addContentSection();
 
@@ -122,21 +104,19 @@ class CampaignApplication {
     }).observe(document.body, { childList:true, subtree:true });
 
     (function restoreSavedConnections() {
-      try {
-        const savedSheetsUrl = localStorage.getItem('kuponku_sheetsUrl');
-        if (savedSheetsUrl) {
-          document.getElementById('sheetsUrl').value = savedSheetsUrl;
-          actions.connectGoogleSheets(true); // silent = no alerts if it fails
-        }
-      } catch (e) { /* localStorage unavailable — ignore */ }
+      const cfg = window.APP_CONFIG || {};
+      const sheetsUrl = cfg.sheetsUrl || '';
+      if (sheetsUrl) {
+        state.sheetsUrl = sheetsUrl;
+        actions.connectGoogleSheets(true); // silent = no alerts if it fails
+      }
 
-      try {
-        const savedHistoryUrl = localStorage.getItem('kuponku_historyUrl');
-        if (savedHistoryUrl) {
-          document.getElementById('historyUrl').value = savedHistoryUrl;
-          actions.connectHistory(true); // silent
-        }
-      } catch (e) { /* localStorage unavailable — ignore */ }
+      const historyUrl = cfg.historyUrl || '';
+      state.useHistoryProxy = Boolean(cfg.useHistoryProxy);
+      if (historyUrl || state.useHistoryProxy) {
+        state.historyBackendUrl = historyUrl || '/api/history';
+        actions.connectHistory(true); // silent
+      }
     })();
   }
 }

@@ -4,14 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Campaign Generator - Kuponku</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='pdf/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='pdf/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/campaign.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
-  <script defer src="{{ url_for('static', filename='vendor/jspdf.umd.min.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/twemoji.min.js"></script>
+  {% block head_scripts %}{% endblock %}
 </head>
 <body>
   {% block content %}{% endblock %}
-  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>window.APP_CONFIG = {{ app_config | tojson if app_config is defined else '{}' }};</script>
+  {% block body_scripts %}{% endblock %}
 </body>
 </html>

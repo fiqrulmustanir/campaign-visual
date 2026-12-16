@@ -2,7 +2,7 @@ import { actions, state } from '../runtime.js';
 
 export class HistoryController {
   updateEditingRibbon(kind) {
-    const ribbonMap = { meta: 'metaEditingRibbon', lba: 'lbaEditingRibbon', medsos: 'medsosEditingRibbon', wl: 'wlEditingRibbon', sms: 'smsEditingRibbon', performax: 'performaxEditingRibbon' };
+    const ribbonMap = { lba: 'lbaEditingRibbon', medsos: 'medsosEditingRibbon', wl: 'wlEditingRibbon', sms: 'smsEditingRibbon', performax: 'performaxEditingRibbon' };
     const ribbon = document.getElementById(ribbonMap[kind] || 'smsEditingRibbon');
     if (!ribbon) return;
     const isEditing = window.editingHistoryId && window.editingHistoryId[kind];
@@ -10,22 +10,22 @@ export class HistoryController {
   }
 
   stopEditingMode(kind) {
-    if (!window.editingHistoryId) window.editingHistoryId = { sms: null, meta: null, lba: null, medsos: null, wl: null, performax: null };
+    if (!window.editingHistoryId) window.editingHistoryId = { sms: null, lba: null, medsos: null, wl: null, performax: null };
     window.editingHistoryId[kind] = null;
     actions.updateEditingRibbon(kind);
     actions.showToast('Started a new campaign entry — next Generate will save as new.');
   }
 
-  connectHistory(silent) {
-    const url = document.getElementById('historyUrl').value.trim();
-    if (!url) { if (!silent) alert('Please paste your Apps Script Web App URL'); return; }
+  connectHistory(silent, customUrl) {
+    const inputEl = document.getElementById('historyUrl');
+    const url = (customUrl || (inputEl && inputEl.value) || state.historyBackendUrl || '').trim();
+    if (!url) { if (!silent) alert('HISTORY_APPS_SCRIPT_URL belum dikonfigurasi.'); return; }
     if (state.historyBackendUrl && state.historyBackendUrl !== url) { state.historyFullList = []; actions.clearHistoryCaches(); }
     state.historyBackendUrl = url;
-    document.getElementById('historyStatus').classList.add('show');
-    document.getElementById('historyStatusText').textContent = '✓ Connected!';
-
-    // Remember this URL so the app auto-reconnects next time it's opened.
-    try { localStorage.setItem('kuponku_historyUrl', url); } catch (e) { /* localStorage unavailable — ignore */ }
+    const statusEl = document.getElementById('historyStatus');
+    const statusTextEl = document.getElementById('historyStatusText');
+    if (statusEl) statusEl.classList.add('show');
+    if (statusTextEl) statusTextEl.textContent = '✓ Connected!';
 
     // Warm up the Apps Script backend (cold start is the slowest part) and pre-load the list
     // in the background, so the History tab is usually instant when opened.
@@ -34,7 +34,6 @@ export class HistoryController {
 
   getCampaignKind(campaignData) {
     const type = (campaignData && campaignData.campaign_type) || '';
-    if (type === 'Kuponku Meta') return 'meta';
     if (type === 'SMS LBA/TGT' || type === 'SMS LBA' || type === 'SMS Targeted') return 'lba';
     if (type === 'Medsos') return 'medsos';
     if (type === 'WhatsApp LBA/TGT' || type === 'WhatsApp LBA' || type === 'WhatsApp Targeted') return 'wl';
@@ -43,14 +42,16 @@ export class HistoryController {
   }
 
   saveCampaignToHistory(campaignData, pdfBase64, pdfFilename) {
-    if (!state.historyBackendUrl) return; // not connected — silently skip
+    if (!state.historyBackendUrl && !state.useHistoryProxy) return; // not connected — silently skip
     const key = actions.getCampaignKind(campaignData);
     const updateId = (window.editingHistoryId && window.editingHistoryId[key]) || null;
 
-    return fetch(state.historyBackendUrl, {
-      method: 'POST',
-      body: JSON.stringify({ campaignData, pdfBase64, pdfFilename, updateId })
-    }).then(r => r.json()).then(res => {
+    const targetUrl = state.useHistoryProxy ? '/api/history' : state.historyBackendUrl;
+    const fetchOpts = state.useHistoryProxy
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaignData, pdfBase64, pdfFilename, updateId }) }
+      : { method: 'POST', body: JSON.stringify({ campaignData, pdfBase64, pdfFilename, updateId }) };
+
+    return fetch(targetUrl, fetchOpts).then(r => r.json()).then(res => {
       if (res && res.success) {
         for (const k in state.historyCampaignCache) delete state.historyCampaignCache[k];
         actions.fetchHistoryList().catch(() => {}); // keep the History list fresh
@@ -102,9 +103,10 @@ export class HistoryController {
   }
 
   fetchHistoryList() {
-    if (!state.historyBackendUrl) return Promise.reject(new Error('Not connected'));
+    if (!state.historyBackendUrl && !state.useHistoryProxy) return Promise.reject(new Error('Not connected'));
     if (state.historyListPromise) return state.historyListPromise;
-    state.historyListPromise = fetch(state.historyBackendUrl + '?action=list')
+    const listUrl = state.useHistoryProxy ? '/api/history' : (state.historyBackendUrl + '?action=list');
+    state.historyListPromise = fetch(listUrl)
       .then(actions.historyJson)
       .then(res => {
         if (!res.success) throw new Error(res.error || 'Failed to load history');
@@ -120,7 +122,10 @@ export class HistoryController {
   fetchHistoryCampaign(id) {
     const hit = state.historyCampaignCache[id];
     if (hit && Date.now() - hit.t < state.HISTORY_CAMPAIGN_TTL) return hit.p;
-    const p = fetch(state.historyBackendUrl + '?action=get&id=' + encodeURIComponent(id))
+    const getUrl = state.useHistoryProxy
+      ? ('/api/history/get?id=' + encodeURIComponent(id))
+      : (state.historyBackendUrl + '?action=get&id=' + encodeURIComponent(id));
+    const p = fetch(getUrl)
       .then(actions.historyJson)
       .then(res => {
         if (!res.success) throw new Error(res.error || 'Failed to load campaign');
@@ -143,7 +148,7 @@ export class HistoryController {
 
   loadHistoryTab() {
     if (!state.historyBackendUrl) {
-      document.getElementById('historyListContainer').innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Connect to Campaign History first (paste the Apps Script Web App URL above), then reopen this tab.</div>';
+      document.getElementById('historyListContainer').innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Variabel environment <code>HISTORY_APPS_SCRIPT_URL</code> belum dikonfigurasi.</div>';
       return;
     }
     document.getElementById('historySearchInput').value = '';
@@ -264,10 +269,11 @@ export class HistoryController {
     const confirmed = confirm(`Delete the campaign history entry for "${brandName}"?\n\nThis will permanently remove the row from Campaign History and trash its PDF file in Drive. This cannot be undone.`);
     if (!confirmed) return;
 
-    fetch(state.historyBackendUrl, {
-      method: 'POST',
-      body: JSON.stringify({ deleteId: id })
-    })
+    const delUrl = state.useHistoryProxy ? '/api/history/delete' : state.historyBackendUrl;
+    const delOpts = state.useHistoryProxy
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deleteId: id }) }
+      : { method: 'POST', body: JSON.stringify({ deleteId: id }) };
+    fetch(delUrl, delOpts)
       .then(actions.historyJson)
       .then(res => {
         if (!res.success) throw new Error(res.error || 'Failed to delete campaign');
@@ -285,64 +291,13 @@ export class HistoryController {
     if (!campaign || !campaign.campaign_type) { alert('Invalid campaign data'); return; }
 
     if (campaign.campaign_type === 'Kuponku Meta') {
-      actions.selectCampaignType('kuponku-meta');
-
-      document.getElementById('metaBrandName').value = campaign.brand_name || '';
-      document.getElementById('metaMid').value = campaign.mid || '';
-      document.getElementById('metaBrandMasking').value = campaign.brand_masking || '';
-
-      // campaign_period is "dd/mm/yyyy - dd/mm/yyyy" -> convert back to yyyy-mm-dd for date inputs
-      const [pStart, pEnd] = (campaign.campaign_period || '').split(' - ');
-      document.getElementById('metaStartDate').value = pStart ? pStart.trim() : '';
-      document.getElementById('metaEndDate').value = pEnd ? pEnd.trim() : '';
-
-      document.getElementById('metaPaymentMethod').value = campaign.payment_method || '';
-      actions.syncPresetFieldVisibility(document.getElementById('metaPaymentMethod'));
-      document.getElementById('metaLocation').value = campaign.location || '';
-      actions.syncPresetFieldVisibility(document.getElementById('metaLocation'));
-      document.getElementById('metaMaxRedeem').value = campaign.max_redeem || '';
-
-      if (campaign.meta_ads) {
-        document.getElementById('metaAdsKeyVisual').value = campaign.meta_ads.key_visual || '';
-        document.getElementById('metaAdsCaption').value = campaign.meta_ads.caption || '';
-        document.getElementById('metaAdsPretext').value = campaign.meta_ads.pretext || '';
-        document.getElementById('metaAdsPretextCount').textContent = (campaign.meta_ads.pretext || '').length + '/80';
-      }
-      if (campaign.customer_journey) {
-        document.getElementById('cjInstagramName').value = campaign.customer_journey.instagram_name || '';
-        document.getElementById('cjKeyVisual').value = campaign.customer_journey.key_visual || '';
-        document.getElementById('cjCaption').value = campaign.customer_journey.caption || '';
-        document.getElementById('cjCaptionCount').textContent = (campaign.customer_journey.caption || '').length + '/44';
-        document.getElementById('cjLinkCta').value = campaign.customer_journey.link_cta || '';
-      }
-      if (campaign.whatsapp) {
-        document.getElementById('metaWaImage').value = campaign.whatsapp.campaign_image || '';
-        document.getElementById('metaWaWording').value = campaign.whatsapp.campaign_wording || '';
-        document.getElementById('metaWaWording').dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (campaign.flow) {
-        document.getElementById('metaFlowImage').value = campaign.flow.campaign_image || '';
-        document.getElementById('metaFlowHighlight').value = campaign.flow.highlight_text || '';
-        document.getElementById('metaFlowWording').value = campaign.flow.promo_screen_wording || '';
-      }
-      if (campaign.after_validation) {
-        document.getElementById('metaValidationSuccess').value = campaign.after_validation.validation_success || '';
-        document.getElementById('metaValidationFailed').value = campaign.after_validation.validation_failed || '';
-      }
-
-      if (historyId) {
-        window.editingHistoryId.meta = historyId;
-        actions.updateEditingRibbon('meta');
-      }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      alert('Campaign Kuponku Meta sudah dihapus dan tidak tersedia lagi.');
+      return;
     } else if (campaign.campaign_type === 'SMS LBA/TGT' || campaign.campaign_type === 'SMS LBA' || campaign.campaign_type === 'SMS Targeted') {
       actions.selectCampaignType('sms-lba');
 
       document.getElementById('lbaBrandName').value = campaign.brand_name || '';
+      document.getElementById('lbaPtName').value = campaign.pt_name || '';
       document.getElementById('lbaMid').value = campaign.mid || '';
 
       document.getElementById('lbaInvoiceNumber').value = campaign.invoice_number || '';
@@ -406,19 +361,19 @@ export class HistoryController {
         actions.addLbaContentSection();
       }
 
+      actions.syncLbaRoleUi?.(state.userRole);
+      actions.syncAllSalesDateHints?.(state.userRole);
+
       if (historyId) {
         window.editingHistoryId.lba = historyId;
         actions.updateEditingRibbon('lba');
       }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      this.notifyHistoryLoaded(historyId);
     } else if (campaign.campaign_type === 'Medsos') {
       actions.selectCampaignType('medsos');
 
       document.getElementById('medsosBrandName').value = campaign.brand_name || '';
+      document.getElementById('medsosPtName').value = campaign.pt_name || '';
       document.getElementById('medsosMid').value = campaign.mid || '';
 
       document.getElementById('medsosInvoiceNumber').value = campaign.invoice_number || '';
@@ -462,19 +417,18 @@ export class HistoryController {
         actions.addMedsosContentSection();
       }
 
+      actions.syncAllSalesDateHints?.(state.userRole);
+
       if (historyId) {
         window.editingHistoryId.medsos = historyId;
         actions.updateEditingRibbon('medsos');
       }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      this.notifyHistoryLoaded(historyId);
     } else if (campaign.campaign_type === 'WhatsApp LBA' || campaign.campaign_type === 'WhatsApp Targeted') {
       actions.selectCampaignType('whatsapp-lba');
 
       document.getElementById('wlBrandName').value = campaign.brand_name || '';
+      document.getElementById('wlPtName').value = campaign.pt_name || '';
       document.getElementById('wlMid').value = campaign.mid || '';
 
       document.getElementById('wlMasking').value = campaign.masking || '';
@@ -499,6 +453,7 @@ export class HistoryController {
         document.getElementById('wlProfilingArpu').value = campaign.profiling.arpu || '';
         document.getElementById('wlProfilingOs').value = campaign.profiling.operating_system || '';
         document.getElementById('wlProfilingCardBrand').value = campaign.profiling.card_brand || '';
+        document.getElementById('wlProfilingReligion').value = campaign.profiling.religion || '';
       }
 
       // Rebuild the Campaign Content sections.
@@ -544,15 +499,14 @@ export class HistoryController {
         });
       });
 
+      actions.syncWlRoleUi?.(state.userRole);
+      actions.syncAllSalesDateHints?.(state.userRole);
+
       if (historyId) {
         window.editingHistoryId.wl = historyId;
         actions.updateEditingRibbon('wl');
       }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      this.notifyHistoryLoaded(historyId);
     } else if (campaign.campaign_type === 'Kuponku Performax') {
       actions.selectCampaignType('performax');
       actions.resetPerformaxForm(); // bersihkan sisa isian + field Google dinamis sebelum diisi ulang
@@ -565,6 +519,7 @@ export class HistoryController {
       };
 
       setVal('performaxBrandName', campaign.brand_name);
+      setVal('performaxPtName', campaign.pt_name);
       window.smsSelectedLogoUrl = campaign.brand_logo_url || '';
       setVal('performaxMid', campaign.mid);
       setVal('performaxBrandMasking', campaign.brand_masking);
@@ -576,6 +531,7 @@ export class HistoryController {
       const [prStart, prEnd] = (campaign.campaign_period || '').split(' - ');
       document.getElementById('performaxStartDate').value = prStart ? prStart.trim() : '';
       document.getElementById('performaxEndDate').value = prEnd ? prEnd.trim() : '';
+      actions.updatePerformaxDateFeedback?.();
 
       document.getElementById('performaxPrice').value = campaign.price || '';
       actions.syncPresetFieldVisibility(document.getElementById('performaxPrice'));
@@ -594,6 +550,7 @@ export class HistoryController {
         setVal('performaxSmsWhitelist', campaign.sms.whitelist_numbers);
         setVal('performaxSmsWording', campaign.sms.wording);
         actions.setPerformaxOutletValue(campaign.sms.outlet);
+        actions.setPerformaxSmsBroadcastTime(campaign.sms.broadcast_time);
       }
       if (campaign.meta_ads) {
         setVal('performaxMetaCaption', campaign.meta_ads.caption);
@@ -643,24 +600,24 @@ export class HistoryController {
         setVal('performaxHighlight', campaign.customer_journey.highlight_text);
       }
 
+      actions.syncPerformaxRoleUi?.(state.userRole);
+
       if (historyId) {
         window.editingHistoryId.performax = historyId;
         actions.updateEditingRibbon('performax');
       }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      this.notifyHistoryLoaded(historyId);
     } else {
       // Kuponku SMS (default)
       actions.selectCampaignType('kuponku-sms');
 
       document.getElementById('brandName').value = campaign.brand_name || '';
+      document.getElementById('ptName').value = campaign.pt_name || '';
       document.getElementById('mid').value = campaign.mid || '';
       document.getElementById('brandMasking').value = campaign.brand_masking || '';
       window.smsSelectedLogoUrl = campaign.brand_logo_url || '';
 
+      actions.selectSmsServiceType(campaign.service_type || '');
       document.getElementById('invoiceNumber').value = campaign.invoice_number || '';
       document.getElementById('paymentMethod').value = campaign.payment_method || '';
       actions.syncPresetFieldVisibility(document.getElementById('paymentMethod'));
@@ -671,6 +628,7 @@ export class HistoryController {
       const [pStart, pEnd] = (campaign.campaign_period || '').split(' - ');
       document.getElementById('startDate').value = pStart ? pStart.trim() : '';
       document.getElementById('endDate').value = pEnd ? pEnd.trim() : '';
+      actions.syncAllSalesDateHints?.();
 
       document.getElementById('whitelist').value = campaign.whitelist || '';
 
@@ -695,15 +653,22 @@ export class HistoryController {
         actions.addContentSection();
       }
 
+      actions.syncSmsRoleUi?.(state.userRole);
+      actions.syncAllSalesDateHints?.(state.userRole);
+
       if (historyId) {
         window.editingHistoryId.sms = historyId;
         actions.updateEditingRibbon('sms');
       }
-      if (historyId) {
-        alert('✓ Campaign loaded for editing. Review the fields, then click Generate — this will UPDATE the original entry (Drive file + History row).');
-      } else {
-        alert('✓ Campaign loaded as a template. Review the fields, then click Generate — this will create a brand NEW entry (original stays untouched).');
-      }
+      this.notifyHistoryLoaded(historyId);
+    }
+  }
+
+  notifyHistoryLoaded(historyId) {
+    if (historyId) {
+      alert('✓ Campaign dimuat untuk diedit. Periksa kembali isian, lalu klik Buat preview untuk memperbarui entri asli (file Drive + baris History).');
+    } else {
+      alert('✓ Campaign dimuat sebagai template. Periksa kembali isian, lalu klik Buat preview untuk membuat entri baru.');
     }
   }
 

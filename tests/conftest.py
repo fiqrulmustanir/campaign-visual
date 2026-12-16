@@ -8,7 +8,7 @@ from campaign_generator import create_app
 
 @pytest.fixture
 def app():
-    return create_app({"TESTING": True})
+    return create_app({"TESTING": True, "AUTH_DISABLED": True})
 
 
 @pytest.fixture

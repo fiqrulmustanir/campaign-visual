@@ -23,12 +23,12 @@ export class SmsLbaController {
         <div class="field">
           <div class="field-header">
             <label>Wording <span class="required">*</span></label>
-            <span>
+            <span class="admin-only-inline">
               <span class="char-count lc-wordingCount">0/160</span>
               <span class="char-warning lc-wordingWarning">Melebihi batas</span>
             </span>
           </div>
-          <textarea class="lc-wording" style="height:80px;" maxlength="500" placeholder="Type the SMS message...">${actions.escapeHtml(data.wording)}</textarea>
+          <textarea class="lc-wording" style="height:80px;"${state.userRole === 'sales' ? '' : ' maxlength="500"'} placeholder="Type the SMS message...">${actions.escapeHtml(data.wording)}</textarea>
         </div>
 
         <div class="field-row">
@@ -44,12 +44,13 @@ export class SmsLbaController {
 
         <div class="field-row">
           <div class="field">
-            <label>Delivery Date</label>
+            <label>Delivery Date <span class="required sales-only-inline">*</span></label>
             <div style="position:relative;">
-              <input type="text" class="lc-deliveryDate" id="lbaDeliveryDate-${id}" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;" value="${actions.escapeAttr(data.deliveryDate)}">
-              <button type="button" class="date-picker-btn" onclick="openDatePicker('lbaDeliveryDate-${id}')" title="Pick a date">📅</button>
+              <input type="text" class="lc-deliveryDate" id="lbaDeliveryDate-${id}" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatSalesSingleDateInput(this)" onblur="updateSalesSingleDateFeedback(this, { showIncomplete: true })" style="padding-right:32px; width:100%;" value="${actions.escapeAttr(data.deliveryDate)}">
+              <button type="button" class="date-picker-btn" onclick="openDatePicker('lbaDeliveryDate-${id}')" title="Pilih tanggal">${actions.calendarIconSvg()}</button>
               <input type="date" id="lbaDeliveryDate-${id}_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('lbaDeliveryDate-${id}')" tabindex="-1">
             </div>
+            <small class="field-hint sales-only-field lc-dateHint" style="display:block; margin-top:5px;"></small>
           </div>
           <div class="field">
             <label>Delivery Time</label>
@@ -103,7 +104,7 @@ export class SmsLbaController {
 
         <div class="field">
           <div class="field-header">
-            <label>Location</label>
+            <label>Location <span class="required sales-only-inline">*</span></label>
             <div style="display:flex; gap:6px;">
               <button type="button" class="icon-btn" onclick="applyListFormat(this, 'bullet')" title="Bullet list">• Bullet</button>
               <button type="button" class="icon-btn" onclick="applyListFormat(this, 'number')" title="Numbered list">1. Number</button>
@@ -144,6 +145,8 @@ export class SmsLbaController {
     document.getElementById('lbaContentList').appendChild(wrapper.firstElementChild);
     actions.attachLbaContentSectionListeners(id);
     if (data && data.wording) actions.updateLbaContentWordingCount(document.querySelector(`#lba-content-section-${id} .lc-wording`));
+    const deliveryEl = document.getElementById(`lbaDeliveryDate-${id}`);
+    if (deliveryEl) actions.updateSalesSingleDateFeedback(deliveryEl);
   }
 
   attachLbaContentSectionListeners(id) {
@@ -152,12 +155,28 @@ export class SmsLbaController {
     wording.addEventListener('input', () => actions.updateLbaContentWordingCount(wording));
   }
 
+  syncLbaRoleUi(role = state.userRole) {
+    const isSales = role === 'sales';
+    document.querySelectorAll('#lbaContentList .lc-wording').forEach(ta => {
+      if (isSales) ta.removeAttribute('maxlength');
+      else ta.setAttribute('maxlength', '500');
+      actions.updateLbaContentWordingCount(ta);
+    });
+  }
+
   updateLbaContentWordingCount(textarea) {
     const section = textarea.closest('.content-section');
     const length = textarea.value.length;
     const countEl = section.querySelector('.lc-wordingCount');
     const warnEl = section.querySelector('.lc-wordingWarning');
     countEl.textContent = length + '/160';
+
+    if (state.userRole === 'sales') {
+      countEl.classList.remove('over');
+      warnEl.style.display = 'none';
+      textarea.style.borderColor = '';
+      return;
+    }
 
     if (length > 160) {
       countEl.classList.add('over');
@@ -246,13 +265,20 @@ export class SmsLbaController {
   }
 
   generateCampaignLba() {
-    actions.syncPerformaxSharedInformation();
-    const brandName = document.getElementById('lbaBrandName').value;
-    const mid = document.getElementById('lbaMid').value;
+    const brandName = document.getElementById('lbaBrandName').value.trim();
+    const mid = document.getElementById('lbaMid').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
       return;
+    }
+
+    if (state.userRole === 'sales') {
+      const brandCheck = actions.validateSalesSpreadsheetBrand('lba');
+      if (!brandCheck.valid) {
+        alert(brandCheck.message);
+        return;
+      }
     }
 
     const sectionEls = document.querySelectorAll('#lbaContentList .content-section');
@@ -260,12 +286,27 @@ export class SmsLbaController {
       alert('Please add at least one Campaign Content section.');
       return;
     }
-    for (const section of sectionEls) {
+    for (let i = 0; i < sectionEls.length; i++) {
+      const section = sectionEls[i];
       const sender = section.querySelector('.lc-sender').value;
       const wording = section.querySelector('.lc-wording').value;
+      const locationVal = section.querySelector('.lc-location').value;
       if (!sender.trim() || !wording.trim()) {
         alert('Please fill all required fields in each Campaign Content section (Sender, Wording).');
         return;
+      }
+      if (state.userRole === 'sales') {
+        if (!locationVal.trim()) {
+          alert(`Location wajib diisi (Campaign Content ${i + 1}).`);
+          return;
+        }
+        const deliveryEl = section.querySelector('.lc-deliveryDate');
+        const dateCheck = actions.validateSalesSingleDate(deliveryEl?.value, `Delivery Date (Campaign Content ${i + 1})`, { showIncomplete: true });
+        if (!dateCheck.valid) {
+          actions.updateSalesSingleDateFeedback(deliveryEl, { showIncomplete: true });
+          alert(dateCheck.message);
+          return;
+        }
       }
     }
 
@@ -300,6 +341,7 @@ export class SmsLbaController {
     const campaign = {
       campaign_type: 'SMS LBA/TGT',
       brand_name: brandName,
+      pt_name: document.getElementById('lbaPtName').value.trim(),
       mid: mid,
       invoice_number: document.getElementById('lbaInvoiceNumber').value,
       price_impression: document.getElementById('lbaPriceImpression').value,
@@ -308,6 +350,11 @@ export class SmsLbaController {
       campaign_period: (contentSections[0] && contentSections[0].delivery_date) || '',
       campaign_contents: contentSections
     };
+
+    if (state.userRole === 'sales') {
+      actions.onSalesBriefReady('lba', campaign);
+      return;
+    }
 
     actions.renderPreviewLba(campaign);
     window.lbaCampaignData = campaign;
@@ -362,6 +409,7 @@ export class SmsLbaController {
         <div class="preview-section-title">Brand Information</div>
         <table class="preview-table">
           <tr><td>Brand Name</td><td>${actions.escapeHtml(campaign.brand_name)}</td></tr>
+          <tr><td>Nama PT</td><td>${actions.escapeHtml(campaign.pt_name) || '-'}</td></tr>
           <tr><td>MID</td><td>${actions.escapeHtml(campaign.mid)}</td></tr>
         </table>
       </div>
@@ -381,7 +429,7 @@ export class SmsLbaController {
 
       <div class="preview-section mockup-section">
         <div class="preview-section-title">Campaign Mockup — Customer Journey</div>
-        ${actions.buildPerformaxMockup('sms-lba', campaign, actions.buildSmsLbaMockup(campaign))}
+        ${actions.buildSmsLbaMockup(campaign)}
       </div>
     `;
 
@@ -399,8 +447,8 @@ export class SmsLbaController {
 
   resetFormLba() {
     document.getElementById('lbaBrandName').value = '';
+    document.getElementById('lbaPtName').value = '';
     document.getElementById('lbaMid').value = '';
-    document.getElementById('lbaBrandSearchInput').value = '';
     actions.clearSelectedBrandLba();
 
     document.getElementById('lbaInvoiceNumber').value = '';

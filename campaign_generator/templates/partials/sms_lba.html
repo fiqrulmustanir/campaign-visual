@@ -12,23 +12,23 @@
         <div class="card">
           <div class="card-title">Informasi brand</div>
           <div class="field">
-            <label>Cari brand <span class="required">*</span></label>
+            <label>Nama brand <span class="required">*</span></label>
             <div class="brand-search-wrap">
-              <input type="text" id="lbaBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchLba()" onfocus="handleBrandSearchLba()">
+              <input type="text" id="lbaBrandName" placeholder="Ketik untuk mencari nama brand..." autocomplete="off" oninput="handleBrandSearchLba()" onfocus="handleBrandSearchLba()">
               <div class="brand-search-results" id="lbaBrandSearchResults"></div>
             </div>
             <div class="brand-selected-tag" id="lbaBrandSelectedTag">
               <span id="lbaBrandSelectedText"></span>
-              <button class="brand-clear-btn" onclick="clearSelectedBrandLba()">Clear</button>
+              <button type="button" class="brand-clear-btn" onclick="clearSelectedBrandLba()" aria-label="Hapus brand terpilih">×</button>
             </div>
           </div>
           <div class="field">
-            <label>Nama brand <span class="required">*</span></label>
-            <input type="text" id="lbaBrandName" placeholder="Auto-filled from search, or type manually">
+            <label>Nama PT</label>
+            <input type="text" id="lbaPtName" placeholder="Otomatis terisi dari brand, atau ketik manual">
           </div>
           <div class="field">
             <label>MID <span class="required">*</span></label>
-            <input type="text" id="lbaMid" placeholder="Auto-filled">
+            <input type="text" id="lbaMid" placeholder="Otomatis terisi, atau ketik manual">
           </div>
         </div>
 
@@ -61,8 +61,8 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="generateCampaignLba()">▶ Generate</button>
-          <button class="btn btn-secondary" onclick="resetFormLba()">⟲ Reset</button>
+          <button class="btn btn-primary" onclick="generateCampaignLba()">Buat preview</button>
+          <button class="btn btn-secondary" onclick="resetFormLba()">Reset form</button>
         </div>
       </div>
 

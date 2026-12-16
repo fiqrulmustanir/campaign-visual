@@ -1,8 +1,14 @@
 import { actions, state } from '../runtime.js';
 
+const RANGE_DATE_CONFIGS = {
+  performax: { startId: 'performaxStartDate', endId: 'performaxEndDate', hintId: 'performaxDateHint' },
+  sms: { startId: 'startDate', endId: 'endDate', hintId: 'smsDateHint' },
+  medsos: { startId: 'medsosStartDate', endId: 'medsosEndDate', hintId: 'medsosDateHint' },
+};
+
 export class FormController {
   selectCampaignType(type) {
-    document.querySelectorAll('.type-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.workspace-nav .type-btn').forEach(btn => btn.classList.remove('active'));
     const btn = document.getElementById('btn-' + type);
     if (btn) btn.classList.add('active');
     document.querySelectorAll('.workspace-nav .type-btn').forEach(item => {
@@ -12,44 +18,44 @@ export class FormController {
     const descriptions = {
       'performax': 'Satu brief untuk beberapa channel. Lengkapi informasi, lalu buat preview campaign.',
       'kuponku-sms': 'Susun pesan SMS, penawaran, dan alur penukaran kupon.',
-      'kuponku-meta': 'Siapkan materi iklan Meta dan alur pelanggan ke WhatsApp.',
       'sms-lba': 'Atur pesan, profil penerima, lokasi, dan jadwal pengiriman SMS.',
       'whatsapp-lba': 'Siapkan pesan WhatsApp, materi visual, dan jadwal pengiriman.',
       'medsos': 'Lengkapi materi konten, target audiens, dan tujuan campaign.',
       'history': 'Temukan campaign tersimpan untuk diperiksa, disalin, atau diperbarui.',
-      'database': 'Hubungkan daftar brand dan penyimpanan campaign yang digunakan tim.',
+      'add-brand': 'Tambahkan data brand baru langsung ke tab Brandlist di Google Sheets.',
     };
     const title = document.getElementById('workspace-title');
     if (title && btn) {
       title.textContent = btn.lastElementChild.textContent;
-      document.getElementById('workspace-description').textContent = descriptions[type] || '';
-      document.getElementById('workspace-section').textContent = ['history', 'database'].includes(type) ? 'Kelola' : 'Campaign';
+      document.getElementById('workspace-description').textContent = state.userRole === 'sales' && !['history', 'add-brand'].includes(type)
+        ? 'Lengkapi data brief campaign untuk diteruskan ke Admin.'
+        : (descriptions[type] || '');
+      document.getElementById('workspace-section').textContent = ['history', 'add-brand'].includes(type) ? 'Kelola' : 'Campaign';
     }
 
     document.getElementById('kuponku-sms-form').style.display = 'none';
-    document.getElementById('kuponku-meta-form').style.display = 'none';
     document.getElementById('sms-lba-form').style.display = 'none';
     document.getElementById('medsos-form').style.display = 'none';
     document.getElementById('whatsapp-lba-form').style.display = 'none';
     document.getElementById('other-campaign-placeholder').style.display = 'none';
     document.getElementById('history-tab').style.display = 'none';
-    document.getElementById('database-tab').style.display = 'none';
+    const addBrandTab = document.getElementById('add-brand-tab');
+    if (addBrandTab) addBrandTab.style.display = 'none';
     document.getElementById('performax-panel').style.display = 'none';
 
     if (type === 'kuponku-sms') {
       document.getElementById('kuponku-sms-form').style.display = 'block';
-    } else if (type === 'kuponku-meta') {
-      document.getElementById('kuponku-meta-form').style.display = 'block';
     } else if (type === 'sms-lba') {
       document.getElementById('sms-lba-form').style.display = 'block';
+      actions.selectLbaGlobalSubType(state.lbaSubType || 'LBA');
       if (!document.getElementById('lbaContentList').children.length) actions.addLbaContentSection();
     } else if (type === 'medsos') {
       document.getElementById('medsos-form').style.display = 'block';
       if (!document.getElementById('medsosContentList').children.length) actions.addMedsosContentSection();
     } else if (type === 'whatsapp-lba') {
       document.getElementById('whatsapp-lba-form').style.display = 'block';
-      if (!window.wlType) actions.selectWlType('LBA');
-      if (!window.wlFormat) actions.selectWlFormat('Reguler');
+      actions.selectWlType(window.wlType || 'LBA');
+      actions.selectWlFormat(window.wlFormat || 'Reguler');
       if (!document.getElementById('wlContentList').children.length) actions.addWlContentSection();
     } else if (type === 'performax') {
       document.getElementById('performax-panel').style.display = 'block';
@@ -57,8 +63,8 @@ export class FormController {
     } else if (type === 'history') {
       document.getElementById('history-tab').style.display = 'block';
       actions.loadHistoryTab();
-    } else if (type === 'database') {
-      document.getElementById('database-tab').style.display = 'block';
+    } else if (type === 'add-brand') {
+      if (addBrandTab) addBrandTab.style.display = 'block';
     } else {
       document.getElementById('other-campaign-placeholder').style.display = 'block';
     }
@@ -66,13 +72,14 @@ export class FormController {
     // Selecting a campaign type is treated as "starting fresh" — clear any active
     // editing session. loadCampaignIntoForm() re-establishes it right afterward
     // when the switch happens as part of loading a saved campaign.
-    window.editingHistoryId = { sms: null, meta: null, lba: null, medsos: null, wl: null, performax: null };
+    window.editingHistoryId = { sms: null, lba: null, medsos: null, wl: null, performax: null };
     actions.updateEditingRibbon('sms');
-    actions.updateEditingRibbon('meta');
     actions.updateEditingRibbon('lba');
     actions.updateEditingRibbon('medsos');
     actions.updateEditingRibbon('wl');
     actions.updateEditingRibbon('performax');
+    actions.closeSalesBriefResult?.();
+    actions.syncAllSalesDateHints?.(state.userRole);
     setTimeout(() => document.querySelectorAll('textarea').forEach(actions.autoResizeFlexibleField), 0);
   }
 
@@ -143,14 +150,14 @@ export class FormController {
 
   applyListFormat(btn, type) {
     const field = btn.closest('.field');
-    const textarea = field.querySelector('.cc-syaratKetentuan, .cc-outlet, .wl-location, .lc-location, .lc-longLat, #performaxTerms');
+    const textarea = field.querySelector('.cc-syaratKetentuan, .cc-outlet, .wl-location, .lc-location, .lc-longLat, #performaxTerms, #wlUatNumber, #wlWhitelistNumber');
     if (!textarea) return;
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const value = textarea.value;
 
-    if (textarea.id === 'performaxTerms' && !value.trim()) {
+    if (['performaxTerms', 'wlUatNumber', 'wlWhitelistNumber'].includes(textarea.id) && !value.trim()) {
       textarea.value = type === 'bullet' ? '- ' : '1. ';
       textarea.focus();
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);
@@ -188,7 +195,42 @@ export class FormController {
   }
 
   handleListContinueKeydown(textarea, event) {
-    return actions.handlePerformaxTermsKeydown(textarea, event);
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    const nextBreak = value.indexOf('\n', end);
+    const lineEnd = nextBreak === -1 ? value.length : nextBreak;
+    const line = value.slice(lineStart, lineEnd);
+    const numberMatch = line.match(/^(\s*)(\d+)([.)]\s+)(.*)$/);
+    const bulletMatch = line.match(/^(\s*)([-•*])(\s+)(.*)$/);
+    if (!numberMatch && !bulletMatch) return;
+
+    event.preventDefault();
+    const currentPrefix = numberMatch
+      ? numberMatch[1] + numberMatch[2] + numberMatch[3]
+      : bulletMatch[1] + bulletMatch[2] + bulletMatch[3];
+    const currentText = numberMatch ? numberMatch[4] : bulletMatch[4];
+
+    if (!currentText.trim()) {
+      const withoutMarker = value.slice(0, lineStart) + value.slice(lineStart + currentPrefix.length);
+      textarea.value = withoutMarker;
+      textarea.setSelectionRange(lineStart, lineStart);
+    } else {
+      const nextPrefix = numberMatch
+        ? numberMatch[1] + (Number(numberMatch[2]) + 1) + numberMatch[3]
+        : currentPrefix;
+      const insert = '\n' + nextPrefix;
+      textarea.value = value.slice(0, start) + insert + value.slice(end);
+      const caret = start + insert.length;
+      textarea.setSelectionRange(caret, caret);
+    }
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  calendarIconSvg() {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
   }
 
   copyFieldValue(btn, fieldClass) {
@@ -373,6 +415,403 @@ export class FormController {
     }
   }
 
+  readImageFileAsCompactDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = () => {
+        const rawDataUrl = String(reader.result || '');
+        if (!rawDataUrl.startsWith('data:image/')) {
+          reject(new Error('File yang dipilih bukan gambar yang valid.'));
+          return;
+        }
+        // Keep compact Data URLs intact; compress larger uploads to fit Sheet cell limits.
+        if (rawDataUrl.length <= 35000) {
+          resolve(rawDataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(rawDataUrl);
+        img.onload = () => {
+          const tryEncode = (maxDim, qualities) => {
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return null;
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let best = null;
+            for (const q of qualities) {
+              const out = canvas.toDataURL('image/jpeg', q);
+              best = out;
+              if (out.length <= 35000) return out;
+            }
+            return best;
+          };
+          const medium = tryEncode(720, [0.82, 0.68, 0.54, 0.42]);
+          if (medium && medium.length <= 35000) { resolve(medium); return; }
+          const small = tryEncode(480, [0.55, 0.4]);
+          resolve(small && small.length < rawDataUrl.length ? small : (medium || rawDataUrl));
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  getWitaNow(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now).reduce((acc, part) => {
+      if (part.type !== 'literal') acc[part.type] = Number(part.value);
+      return acc;
+    }, {});
+    return {
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+      hour: (parts.hour || 0) % 24,
+      minute: parts.minute || 0,
+    };
+  }
+
+  formatUtcDateParts(utcDate) {
+    const y = utcDate.getUTCFullYear();
+    const m = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(utcDate.getUTCDate()).padStart(2, '0');
+    return {
+      year: y,
+      month: Number(m),
+      day: Number(d),
+      formatted: `${d}/${m}/${y}`,
+      iso: `${y}-${m}-${d}`,
+      utcMs: utcDate.getTime(),
+    };
+  }
+
+  parseCalendarDate(value) {
+    const m = String(value || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return null;
+    const day = Number(m[1]);
+    const month = Number(m[2]);
+    const year = Number(m[3]);
+    if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1) return null;
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    if (utcDate.getUTCFullYear() !== year || utcDate.getUTCMonth() !== month - 1 || utcDate.getUTCDate() !== day) {
+      return null;
+    }
+    return this.formatUtcDateParts(utcDate);
+  }
+
+  getSalesMinStartDate(now = new Date()) {
+    const wita = this.getWitaNow(now);
+    const cursor = new Date(Date.UTC(wita.year, wita.month - 1, wita.day));
+    const dow = cursor.getUTCDay();
+    let requiredWorkingDays;
+    if (dow === 6) {
+      cursor.setUTCDate(cursor.getUTCDate() + 2);
+      requiredWorkingDays = 2;
+    } else if (dow === 0) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+      requiredWorkingDays = 2;
+    } else {
+      requiredWorkingDays = wita.hour < 12 ? 2 : 3;
+    }
+    let workingDays = 0;
+    while (workingDays < requiredWorkingDays) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+      const day = cursor.getUTCDay();
+      if (day >= 1 && day <= 5) workingDays += 1;
+    }
+    return {
+      ...this.formatUtcDateParts(cursor),
+      requiredWorkingDays,
+      witaHour: wita.hour,
+    };
+  }
+
+  sanitizeSalesDateInput(input) {
+    let digits = input.value.replace(/[^0-9]/g, '').slice(0, 8);
+    let rejectedReason = '';
+    if (digits.length >= 2) {
+      const dd = Number(digits.slice(0, 2));
+      if (dd < 1 || dd > 31) {
+        digits = digits.slice(0, 1);
+        rejectedReason = 'Tanggal harus antara 01–31.';
+      }
+    }
+    if (digits.length >= 4) {
+      const mm = Number(digits.slice(2, 4));
+      if (mm < 1 || mm > 12) {
+        digits = digits.slice(0, 3);
+        rejectedReason = 'Bulan harus antara 01–12.';
+      }
+    }
+    let out = digits;
+    if (digits.length > 4) {
+      out = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+    } else if (digits.length > 2) {
+      out = digits.slice(0, 2) + '/' + digits.slice(2);
+    }
+    input.value = out;
+    return rejectedReason;
+  }
+
+  formatSalesDateInput(input, kind) {
+    if (state.userRole !== 'sales') {
+      actions.formatDateInput(input);
+      return;
+    }
+    const rejectedReason = this.sanitizeSalesDateInput(input);
+    const cfg = RANGE_DATE_CONFIGS[kind];
+    if (cfg) {
+      actions.updateSalesDateRangeFeedback(cfg.startId, cfg.endId, cfg.hintId, { rejectedReason });
+    }
+  }
+
+  formatSalesSingleDateInput(input) {
+    if (state.userRole !== 'sales') {
+      actions.formatDateInput(input);
+      return;
+    }
+    const rejectedReason = this.sanitizeSalesDateInput(input);
+    actions.updateSalesSingleDateFeedback(input, { rejectedReason });
+  }
+
+  validateSalesDateRange(startId, endId, options = {}) {
+    const { showIncomplete = true } = options;
+    const startRaw = (document.getElementById(startId)?.value || '').trim();
+    const endRaw = (document.getElementById(endId)?.value || '').trim();
+    const minStart = this.getSalesMinStartDate();
+
+    if (!startRaw && !endRaw) {
+      return {
+        valid: false,
+        empty: true,
+        minStart,
+        message: 'Lengkapi tanggal mulai dan tanggal selesai pada Periode campaign.',
+      };
+    }
+
+    let startParsed = null;
+    if (!startRaw) {
+      if (showIncomplete) {
+        return { valid: false, field: 'start', minStart, message: 'Tanggal mulai wajib diisi.' };
+      }
+    } else if (startRaw.length < 10 && !showIncomplete) {
+      return { valid: false, incomplete: true, minStart, message: '' };
+    } else {
+      startParsed = this.parseCalendarDate(startRaw);
+      if (!startParsed) {
+        return {
+          valid: false,
+          field: 'start',
+          minStart,
+          message: 'Tanggal mulai tidak valid sesuai kalender (gunakan format dd/mm/yyyy).',
+        };
+      }
+      if (startParsed.utcMs < minStart.utcMs) {
+        return {
+          valid: false,
+          field: 'start',
+          minStart,
+          message: `Tanggal mulai minimal ${minStart.formatted} (>1 hari kerja dari hari pengisian; H-2 wajib sebelum 12.00 WITA, Sabtu & Minggu tidak dihitung).`,
+        };
+      }
+    }
+
+    if (!endRaw) {
+      return {
+        valid: false,
+        field: 'end',
+        incomplete: !showIncomplete,
+        minStart,
+        message: showIncomplete ? 'Tanggal selesai wajib diisi.' : '',
+      };
+    }
+    if (endRaw.length < 10 && !showIncomplete) {
+      return { valid: false, incomplete: true, minStart, message: '' };
+    }
+
+    const endParsed = this.parseCalendarDate(endRaw);
+    if (!endParsed) {
+      return {
+        valid: false,
+        field: 'end',
+        minStart,
+        message: 'Tanggal selesai tidak valid sesuai kalender (gunakan format dd/mm/yyyy).',
+      };
+    }
+
+    if (!startParsed) {
+      return { valid: false, incomplete: true, minStart, message: '' };
+    }
+
+    if (startParsed.utcMs > endParsed.utcMs) {
+      return {
+        valid: false,
+        field: 'both',
+        minStart,
+        message: 'Tanggal mulai tidak boleh lebih jauh dari tanggal selesai.',
+      };
+    }
+
+    return { valid: true, startParsed, endParsed, minStart };
+  }
+
+  updateSalesDateRangeFeedback(startId, endId, hintId, options = {}) {
+    const hintEl = document.getElementById(hintId);
+    const startEl = document.getElementById(startId);
+    const endEl = document.getElementById(endId);
+    if (!hintEl || !startEl || !endEl) return;
+
+    if (state.userRole !== 'sales') {
+      hintEl.textContent = '';
+      hintEl.classList.remove('is-error');
+      startEl.style.borderColor = '';
+      endEl.style.borderColor = '';
+      return;
+    }
+
+    const { rejectedReason = '', showIncomplete = false } = options;
+    const minStart = this.getSalesMinStartDate();
+    const defaultHint = `Minimal tanggal mulai: ${minStart.formatted} (>1 hari kerja; H-2 wajib sebelum 12.00 WITA, Sabtu & Minggu tidak dihitung).`;
+
+    if (rejectedReason) {
+      hintEl.textContent = rejectedReason;
+      hintEl.classList.add('is-error');
+      return;
+    }
+
+    const res = this.validateSalesDateRange(startId, endId, { showIncomplete });
+    if (res.empty || (res.incomplete && !res.message)) {
+      hintEl.textContent = defaultHint;
+      hintEl.classList.remove('is-error');
+      startEl.style.borderColor = '';
+      endEl.style.borderColor = '';
+      return;
+    }
+
+    if (!res.valid) {
+      hintEl.textContent = res.message;
+      hintEl.classList.add('is-error');
+      startEl.style.borderColor = (res.field === 'start' || res.field === 'both') ? '#dc2626' : '';
+      endEl.style.borderColor = (res.field === 'end' || res.field === 'both') ? '#dc2626' : '';
+      return;
+    }
+
+    hintEl.textContent = defaultHint;
+    hintEl.classList.remove('is-error');
+    startEl.style.borderColor = '';
+    endEl.style.borderColor = '';
+  }
+
+  validateSalesSingleDate(value, label = 'Tanggal', options = {}) {
+    const { showIncomplete = true } = options;
+    const raw = String(value || '').trim();
+    const minStart = this.getSalesMinStartDate();
+
+    if (!raw) {
+      return {
+        valid: false,
+        empty: true,
+        minStart,
+        message: `${label} wajib diisi.`,
+      };
+    }
+    if (raw.length < 10 && !showIncomplete) {
+      return { valid: false, incomplete: true, minStart, message: '' };
+    }
+    const parsed = this.parseCalendarDate(raw);
+    if (!parsed) {
+      return {
+        valid: false,
+        minStart,
+        message: `${label} tidak valid sesuai kalender (gunakan format dd/mm/yyyy).`,
+      };
+    }
+    if (parsed.utcMs < minStart.utcMs) {
+      return {
+        valid: false,
+        minStart,
+        message: `${label} minimal ${minStart.formatted} (>1 hari kerja dari hari pengisian; H-2 wajib sebelum 12.00 WITA, Sabtu & Minggu tidak dihitung).`,
+      };
+    }
+    return { valid: true, parsed, minStart };
+  }
+
+  updateSalesSingleDateFeedback(input, options = {}) {
+    if (!input) return;
+    const isWl = input.classList.contains('wl-date-input');
+    const section = input.closest('.content-section');
+    if (!section) return;
+    const hintEl = section.querySelector(isWl ? '.wl-dateHint' : '.lc-dateHint');
+    if (!hintEl) return;
+
+    const inputs = isWl ? Array.from(section.querySelectorAll('.wl-date-input')) : [input];
+    if (state.userRole !== 'sales') {
+      hintEl.textContent = '';
+      hintEl.classList.remove('is-error');
+      inputs.forEach(el => { el.style.borderColor = ''; });
+      return;
+    }
+
+    const { rejectedReason = '', showIncomplete = false } = options;
+    const minStart = this.getSalesMinStartDate();
+    const label = isWl ? 'Tanggal campaign' : 'Delivery Date';
+    const defaultHint = `Minimal ${label.toLowerCase()}: ${minStart.formatted} (>1 hari kerja; H-2 wajib sebelum 12.00 WITA, Sabtu & Minggu tidak dihitung).`;
+
+    if (rejectedReason) {
+      hintEl.textContent = rejectedReason;
+      hintEl.classList.add('is-error');
+      return;
+    }
+
+    let firstError = '';
+    inputs.forEach(el => {
+      const raw = el.value.trim();
+      if (!raw && !showIncomplete) {
+        el.style.borderColor = '';
+        return;
+      }
+      const res = this.validateSalesSingleDate(raw, label, { showIncomplete });
+      if (!res.valid && res.message) {
+        el.style.borderColor = '#dc2626';
+        if (!firstError) firstError = res.message;
+      } else {
+        el.style.borderColor = '';
+      }
+    });
+
+    if (firstError) {
+      hintEl.textContent = firstError;
+      hintEl.classList.add('is-error');
+    } else {
+      hintEl.textContent = defaultHint;
+      hintEl.classList.remove('is-error');
+    }
+  }
+
+  syncAllSalesDateHints() {
+    Object.values(RANGE_DATE_CONFIGS).forEach(cfg => {
+      actions.updateSalesDateRangeFeedback(cfg.startId, cfg.endId, cfg.hintId);
+    });
+    document.querySelectorAll('#lbaContentList .lc-deliveryDate').forEach(el => {
+      actions.updateSalesSingleDateFeedback(el);
+    });
+    document.querySelectorAll('#wlContentList .wl-content-section').forEach(sec => {
+      const firstDate = sec.querySelector('.wl-date-input');
+      if (firstDate) actions.updateSalesSingleDateFeedback(firstDate);
+    });
+  }
+
   formatDateInput(input) {
     const digits = input.value.replace(/[^0-9]/g, '').slice(0, 8);
     let out = digits;
@@ -391,9 +830,23 @@ export class FormController {
 
     const parts = (textInput.value || '').trim().split('/');
     if (parts.length === 3 && parts[0].length === 2 && parts[1].length === 2 && parts[2].length === 4) {
-      nativeInput.value = `${parts[2]}-${parts[1]}-${parts[0]}`;
+      const parsed = this.parseCalendarDate(textInput.value);
+      nativeInput.value = parsed ? parsed.iso : '';
     } else {
       nativeInput.value = '';
+    }
+
+    if (state.userRole === 'sales') {
+      const minStart = this.getSalesMinStartDate();
+      const endRange = Object.values(RANGE_DATE_CONFIGS).find(cfg => cfg.endId === fieldId);
+      if (endRange) {
+        const startParsed = this.parseCalendarDate(document.getElementById(endRange.startId)?.value || '');
+        nativeInput.min = (startParsed && startParsed.utcMs > minStart.utcMs) ? startParsed.iso : minStart.iso;
+      } else {
+        nativeInput.min = minStart.iso;
+      }
+    } else {
+      nativeInput.min = '';
     }
 
     if (typeof nativeInput.showPicker === 'function') {
@@ -410,5 +863,12 @@ export class FormController {
     if (!textInput || !nativeInput || !nativeInput.value) return;
     const [y, m, d] = nativeInput.value.split('-');
     textInput.value = `${d}/${m}/${y}`;
+
+    const rangeCfg = Object.values(RANGE_DATE_CONFIGS).find(cfg => cfg.startId === fieldId || cfg.endId === fieldId);
+    if (rangeCfg) {
+      actions.updateSalesDateRangeFeedback(rangeCfg.startId, rangeCfg.endId, rangeCfg.hintId);
+    } else if (textInput.classList.contains('lc-deliveryDate') || textInput.classList.contains('wl-date-input')) {
+      actions.updateSalesSingleDateFeedback(textInput);
+    }
   }
 }

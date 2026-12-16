@@ -1,10 +1,20 @@
 import { campaignApi } from '../api.js';
 import { actions, state } from '../runtime.js';
 
+const BRAND_FIELD_CONFIGS = {
+  sms: { nameId: 'brandName', ptId: 'ptName', midId: 'mid', maskingId: 'brandMasking', resultsId: 'brandSearchResults', tagId: 'brandSelectedTag', textId: 'brandSelectedText', selectFn: 'selectBrand', searchFn: 'handleBrandSearch' },
+  performax: { nameId: 'performaxBrandName', ptId: 'performaxPtName', midId: 'performaxMid', maskingId: 'performaxBrandMasking', resultsId: 'performaxBrandSearchResults', tagId: 'performaxBrandSelectedTag', textId: 'performaxBrandSelectedText', selectFn: 'selectBrandPerformax', searchFn: 'handleBrandSearchPerformax' },
+  lba: { nameId: 'lbaBrandName', ptId: 'lbaPtName', midId: 'lbaMid', resultsId: 'lbaBrandSearchResults', tagId: 'lbaBrandSelectedTag', textId: 'lbaBrandSelectedText', selectFn: 'selectBrandLba', searchFn: 'handleBrandSearchLba' },
+  medsos: { nameId: 'medsosBrandName', ptId: 'medsosPtName', midId: 'medsosMid', resultsId: 'medsosBrandSearchResults', tagId: 'medsosBrandSelectedTag', textId: 'medsosBrandSelectedText', selectFn: 'selectBrandMedsos', searchFn: 'handleBrandSearchMedsos' },
+  wl: { nameId: 'wlBrandName', ptId: 'wlPtName', midId: 'wlMid', resultsId: 'wlBrandSearchResults', tagId: 'wlBrandSelectedTag', textId: 'wlBrandSelectedText', selectFn: 'selectBrandWl', searchFn: 'handleBrandSearchWl' },
+};
+
 export class BrandController {
-  async connectGoogleSheets(silent) {
-    const url = document.getElementById('sheetsUrl').value;
-    if (!url) { if (!silent) alert('Please paste a Google Sheets URL'); return; }
+  async connectGoogleSheets(silent, customUrl) {
+    const inputEl = document.getElementById('sheetsUrl');
+    const url = (customUrl || (inputEl && inputEl.value) || state.sheetsUrl || '').trim();
+    if (!url) { if (!silent) alert('GOOGLE_SHEETS_URL belum dikonfigurasi.'); return; }
+    state.sheetsUrl = url;
 
     try {
       const sheetId = actions.extractSheetId(url);
@@ -34,11 +44,10 @@ export class BrandController {
       // If the tab does not exist, we silently skip it.
       actions.fetchEmailCCTab(sheetId);
 
-      document.getElementById('sheetsStatus').classList.add('show');
-      document.getElementById('sheetsStatusText').textContent = `✓ Connected! Found ${state.brandsData.length} brand(s)`;
-
-      // Remember this URL so the app auto-reconnects next time it's opened.
-      try { localStorage.setItem('kuponku_sheetsUrl', url); } catch (e) { /* localStorage unavailable — ignore */ }
+      const statusEl = document.getElementById('sheetsStatus');
+      const statusTextEl = document.getElementById('sheetsStatusText');
+      if (statusEl) statusEl.classList.add('show');
+      if (statusTextEl) statusTextEl.textContent = `✓ Connected! Found ${state.brandsData.length} brand(s)`;
     } catch (error) {
       if (!silent) alert('Error: ' + error.message);
       console.error(error);
@@ -68,7 +77,8 @@ export class BrandController {
 
   refreshBrandDataIfStale(rerenderFn) {
     const sheetsUrlField = document.getElementById('sheetsUrl');
-    if (!sheetsUrlField || !sheetsUrlField.value) return; // not connected yet — nothing to refresh
+    const url = (sheetsUrlField && sheetsUrlField.value) || state.sheetsUrl;
+    if (!url) return; // not connected yet — nothing to refresh
     const now = Date.now();
     if (now - state.lastBrandFetchTime < state.BRAND_STALE_THRESHOLD_MS) return; // still fresh enough
     state.lastBrandFetchTime = now;
@@ -77,13 +87,27 @@ export class BrandController {
     });
   }
 
-  handleBrandSearch() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearch);
-    const query = document.getElementById('brandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('brandSearchResults');
+  handleBrandSearchFor(key) {
+    const cfg = BRAND_FIELD_CONFIGS[key];
+    if (!cfg) return;
+    actions.refreshBrandDataIfStale(actions[cfg.searchFn]);
+    const nameEl = document.getElementById(cfg.nameId);
+    const resultsBox = document.getElementById(cfg.resultsId);
+    const tag = document.getElementById(cfg.tagId);
+    if (!nameEl || !resultsBox) return;
 
+    const rawVal = nameEl.value.trim();
+    if (nameEl.dataset.selectedBrandName && rawVal !== nameEl.dataset.selectedBrandName) {
+      delete nameEl.dataset.selectedBrandName;
+      if (tag) tag.classList.remove('show');
+      if (key === 'sms' || key === 'performax') {
+        window.smsSelectedLogoUrl = '';
+      }
+    }
+
+    const query = rawVal.toLowerCase();
     if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
+      resultsBox.innerHTML = '<div class="brand-no-result">Hubungkan Google Sheets untuk mencari brand dari spreadsheet</div>';
       resultsBox.classList.add('show');
       return;
     }
@@ -93,153 +117,11 @@ export class BrandController {
       : state.brandsData;
 
     if (filtered.length === 0) {
-      resultsBox.innerHTML = '<div class="brand-no-result">No matching brand found</div>';
-    } else {
-      resultsBox.innerHTML = filtered.slice(0, 30).map((b, idx) => {
-        const realIdx = state.brandsData.indexOf(b);
-        return `<div class="brand-result-item" onclick="selectBrand(${realIdx})">
-          <div class="b-name">${actions.escapeHtml(b.name)}</div>
-          <div class="b-mid">${actions.escapeHtml(b.mid)}</div>
-        </div>`;
-      }).join('');
-    }
-    resultsBox.classList.add('show');
-  }
-
-  selectBrand(idx) {
-    const brand = state.brandsData[idx];
-    if (!brand) return;
-
-    document.getElementById('brandName').value = brand.name;
-    document.getElementById('mid').value = brand.mid;
-    document.getElementById('brandMasking').value = brand.masking;
-    window.smsSelectedLogoUrl = brand.logoUrl || '';
-
-    document.getElementById('brandSearchInput').value = '';
-    document.getElementById('brandSearchResults').classList.remove('show');
-
-    const tag = document.getElementById('brandSelectedTag');
-    document.getElementById('brandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    tag.classList.add('show');
-  }
-
-  clearSelectedBrand() {
-    document.getElementById('brandSelectedTag').classList.remove('show');
-    document.getElementById('brandName').value = '';
-    document.getElementById('mid').value = '';
-    document.getElementById('brandMasking').value = '';
-    window.smsSelectedLogoUrl = '';
-  }
-
-  handleBrandSearchPerformax() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearchPerformax);
-    const query = document.getElementById('performaxBrandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('performaxBrandSearchResults');
-    if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
-      resultsBox.classList.add('show');
-      return;
-    }
-    const filtered = query ? state.brandsData.filter(b => b.name.toLowerCase().includes(query) || b.mid.toLowerCase().includes(query)) : state.brandsData;
-    resultsBox.innerHTML = filtered.length ? filtered.slice(0, 30).map(b => {
-      const realIdx = state.brandsData.indexOf(b);
-      return `<div class="brand-result-item" onclick="selectBrandPerformax(${realIdx})"><div class="b-name">${actions.escapeHtml(b.name)}</div><div class="b-mid">${actions.escapeHtml(b.mid)}</div></div>`;
-    }).join('') : '<div class="brand-no-result">No matching brand found</div>';
-    resultsBox.classList.add('show');
-  }
-
-  selectBrandPerformax(idx) {
-    const brand = state.brandsData[idx];
-    if (!brand) return;
-    document.getElementById('performaxBrandName').value = brand.name;
-    document.getElementById('performaxMid').value = brand.mid;
-    document.getElementById('performaxBrandMasking').value = brand.masking || '';
-    window.smsSelectedLogoUrl = brand.logoUrl || '';
-    document.getElementById('performaxBrandSearchInput').value = '';
-    document.getElementById('performaxBrandSearchResults').classList.remove('show');
-    document.getElementById('performaxBrandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    document.getElementById('performaxBrandSelectedTag').classList.add('show');
-  }
-
-  clearSelectedBrandPerformax() {
-    document.getElementById('performaxBrandSelectedTag').classList.remove('show');
-    document.getElementById('performaxBrandName').value = '';
-    document.getElementById('performaxMid').value = '';
-    document.getElementById('performaxBrandMasking').value = '';
-    window.smsSelectedLogoUrl = '';
-  }
-
-  handleBrandSearchLba() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearchLba);
-    const query = document.getElementById('lbaBrandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('lbaBrandSearchResults');
-
-    if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
-      resultsBox.classList.add('show');
-      return;
-    }
-
-    const filtered = query
-      ? state.brandsData.filter(b => b.name.toLowerCase().includes(query) || b.mid.toLowerCase().includes(query))
-      : state.brandsData;
-
-    if (filtered.length === 0) {
-      resultsBox.innerHTML = '<div class="brand-no-result">No matching brand found</div>';
-    } else {
-      resultsBox.innerHTML = filtered.slice(0, 30).map((b, idx) => {
-        const realIdx = state.brandsData.indexOf(b);
-        return `<div class="brand-result-item" onclick="selectBrandLba(${realIdx})">
-          <div class="b-name">${actions.escapeHtml(b.name)}</div>
-          <div class="b-mid">${actions.escapeHtml(b.mid)}</div>
-        </div>`;
-      }).join('');
-    }
-    resultsBox.classList.add('show');
-  }
-
-  selectBrandLba(idx) {
-    const brand = state.brandsData[idx];
-    if (!brand) return;
-
-    document.getElementById('lbaBrandName').value = brand.name;
-    document.getElementById('lbaMid').value = brand.mid;
-
-    document.getElementById('lbaBrandSearchInput').value = '';
-    document.getElementById('lbaBrandSearchResults').classList.remove('show');
-
-    const tag = document.getElementById('lbaBrandSelectedTag');
-    document.getElementById('lbaBrandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    tag.classList.add('show');
-  }
-
-  clearSelectedBrandLba() {
-    document.getElementById('lbaBrandSelectedTag').classList.remove('show');
-    document.getElementById('lbaBrandName').value = '';
-    document.getElementById('lbaMid').value = '';
-  }
-
-  handleBrandSearchMedsos() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearchMedsos);
-    const query = document.getElementById('medsosBrandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('medsosBrandSearchResults');
-
-    if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
-      resultsBox.classList.add('show');
-      return;
-    }
-
-    const filtered = query
-      ? state.brandsData.filter(b => b.name.toLowerCase().includes(query) || b.mid.toLowerCase().includes(query))
-      : state.brandsData;
-
-    if (filtered.length === 0) {
-      resultsBox.innerHTML = '<div class="brand-no-result">No matching brand found</div>';
+      resultsBox.innerHTML = '<div class="brand-no-result">Brand tidak ditemukan di spreadsheet</div>';
     } else {
       resultsBox.innerHTML = filtered.slice(0, 30).map((b) => {
         const realIdx = state.brandsData.indexOf(b);
-        return `<div class="brand-result-item" onclick="selectBrandMedsos(${realIdx})">
+        return `<div class="brand-result-item" onclick="${cfg.selectFn}(${realIdx})">
           <div class="b-name">${actions.escapeHtml(b.name)}</div>
           <div class="b-mid">${actions.escapeHtml(b.mid)}</div>
         </div>`;
@@ -248,126 +130,155 @@ export class BrandController {
     resultsBox.classList.add('show');
   }
 
-  selectBrandMedsos(idx) {
+  selectBrandFor(key, idx) {
+    const cfg = BRAND_FIELD_CONFIGS[key];
     const brand = state.brandsData[idx];
-    if (!brand) return;
+    if (!cfg || !brand) return;
 
-    document.getElementById('medsosBrandName').value = brand.name;
-    document.getElementById('medsosMid').value = brand.mid;
+    const nameEl = document.getElementById(cfg.nameId);
+    const ptEl = cfg.ptId ? document.getElementById(cfg.ptId) : null;
+    const midEl = document.getElementById(cfg.midId);
+    const maskingEl = cfg.maskingId ? document.getElementById(cfg.maskingId) : null;
+    const resultsBox = document.getElementById(cfg.resultsId);
+    const tag = document.getElementById(cfg.tagId);
+    const textEl = document.getElementById(cfg.textId);
 
-    document.getElementById('medsosBrandSearchInput').value = '';
-    document.getElementById('medsosBrandSearchResults').classList.remove('show');
-
-    const tag = document.getElementById('medsosBrandSelectedTag');
-    document.getElementById('medsosBrandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    tag.classList.add('show');
+    if (nameEl) {
+      nameEl.value = brand.name;
+      nameEl.dataset.selectedBrandName = brand.name;
+    }
+    if (ptEl) ptEl.value = brand.pt || '';
+    if (midEl) midEl.value = brand.mid;
+    if (maskingEl) maskingEl.value = brand.masking || '';
+    if (key === 'sms' || key === 'performax') {
+      window.smsSelectedLogoUrl = brand.logoUrl || '';
+    }
+    if (resultsBox) resultsBox.classList.remove('show');
+    if (textEl) textEl.textContent = `✓ ${brand.name} (${brand.mid})`;
+    if (tag) tag.classList.add('show');
   }
 
-  clearSelectedBrandMedsos() {
-    document.getElementById('medsosBrandSelectedTag').classList.remove('show');
-    document.getElementById('medsosBrandName').value = '';
-    document.getElementById('medsosMid').value = '';
+  clearSelectedBrandFor(key) {
+    const cfg = BRAND_FIELD_CONFIGS[key];
+    if (!cfg) return;
+    const nameEl = document.getElementById(cfg.nameId);
+    const ptEl = cfg.ptId ? document.getElementById(cfg.ptId) : null;
+    const midEl = document.getElementById(cfg.midId);
+    const maskingEl = cfg.maskingId ? document.getElementById(cfg.maskingId) : null;
+    const resultsBox = document.getElementById(cfg.resultsId);
+    const tag = document.getElementById(cfg.tagId);
+
+    if (tag) tag.classList.remove('show');
+    if (nameEl) {
+      nameEl.value = '';
+      delete nameEl.dataset.selectedBrandName;
+    }
+    if (ptEl) ptEl.value = '';
+    if (midEl) midEl.value = '';
+    if (maskingEl) maskingEl.value = '';
+    if (resultsBox) resultsBox.classList.remove('show');
+    if (key === 'sms' || key === 'performax') {
+      window.smsSelectedLogoUrl = '';
+    }
   }
 
-  handleBrandSearchWl() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearchWl);
-    const query = document.getElementById('wlBrandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('wlBrandSearchResults');
+  validateSalesSpreadsheetBrand(key) {
+    if (state.userRole !== 'sales') return { valid: true };
+    const cfg = BRAND_FIELD_CONFIGS[key];
+    if (!cfg) return { valid: true };
+    const nameVal = (document.getElementById(cfg.nameId)?.value || '').trim();
+    const midVal = (document.getElementById(cfg.midId)?.value || '').trim();
 
     if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
-      resultsBox.classList.add('show');
+      return {
+        valid: false,
+        message: 'Data brand dari spreadsheet belum dimuat. Hubungkan Google Sheets terlebih dahulu.',
+      };
+    }
+
+    const match = state.brandsData.find(b =>
+      b.name.trim().toLowerCase() === nameVal.toLowerCase() &&
+      b.mid.trim().toLowerCase() === midVal.toLowerCase()
+    );
+    if (!match) {
+      return {
+        valid: false,
+        message: 'Brand harus dipilih dari daftar spreadsheet. Ketik nama brand lalu pilih dari hasil pencarian (atau tambahkan dulu di menu Tambah Brand).',
+      };
+    }
+    return { valid: true, brand: match };
+  }
+
+  handleBrandSearch() { this.handleBrandSearchFor('sms'); }
+  selectBrand(idx) { this.selectBrandFor('sms', idx); }
+  clearSelectedBrand() { this.clearSelectedBrandFor('sms'); }
+
+  handleBrandSearchPerformax() { this.handleBrandSearchFor('performax'); }
+  selectBrandPerformax(idx) { this.selectBrandFor('performax', idx); }
+  clearSelectedBrandPerformax() { this.clearSelectedBrandFor('performax'); }
+
+  handleBrandSearchLba() { this.handleBrandSearchFor('lba'); }
+  selectBrandLba(idx) { this.selectBrandFor('lba', idx); }
+  clearSelectedBrandLba() { this.clearSelectedBrandFor('lba'); }
+
+  handleBrandSearchMedsos() { this.handleBrandSearchFor('medsos'); }
+  selectBrandMedsos(idx) { this.selectBrandFor('medsos', idx); }
+  clearSelectedBrandMedsos() { this.clearSelectedBrandFor('medsos'); }
+
+  handleBrandSearchWl() { this.handleBrandSearchFor('wl'); }
+  selectBrandWl(idx) { this.selectBrandFor('wl', idx); }
+  clearSelectedBrandWl() { this.clearSelectedBrandFor('wl'); }
+
+  resetNewBrandForm() {
+    ['newBrandPt', 'newBrandName', 'newBrandMid', 'newBrandDisplay', 'newBrandMasking', 'newBrandLogoUrl'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+  }
+
+  async saveNewBrand() {
+    const pt = (document.getElementById('newBrandPt')?.value || '').trim();
+    const name = (document.getElementById('newBrandName')?.value || '').trim();
+    const mid = (document.getElementById('newBrandMid')?.value || '').trim();
+    const display = (document.getElementById('newBrandDisplay')?.value || '').trim() || name;
+    const masking = (document.getElementById('newBrandMasking')?.value || '').trim() || display;
+    const logoUrl = (document.getElementById('newBrandLogoUrl')?.value || '').trim();
+
+    if (!name || !mid) {
+      alert('Nama Brand dan MID wajib diisi.');
+      return;
+    }
+    if (!state.historyBackendUrl && !state.useHistoryProxy) {
+      alert('HISTORY_APPS_SCRIPT_URL belum dikonfigurasi.');
       return;
     }
 
-    const filtered = query
-      ? state.brandsData.filter(b => b.name.toLowerCase().includes(query) || b.mid.toLowerCase().includes(query))
-      : state.brandsData;
+    const btn = document.getElementById('saveNewBrandBtn');
+    const prevText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
 
-    if (filtered.length === 0) {
-      resultsBox.innerHTML = '<div class="brand-no-result">No matching brand found</div>';
-    } else {
-      resultsBox.innerHTML = filtered.slice(0, 30).map((b) => {
-        const realIdx = state.brandsData.indexOf(b);
-        return `<div class="brand-result-item" onclick="selectBrandWl(${realIdx})">
-          <div class="b-name">${actions.escapeHtml(b.name)}</div>
-          <div class="b-mid">${actions.escapeHtml(b.mid)}</div>
-        </div>`;
-      }).join('');
+    try {
+      const targetUrl = state.useHistoryProxy ? '/api/brands/add' : state.historyBackendUrl;
+      const payload = state.useHistoryProxy
+        ? { brand: { pt, name, mid, display, logoUrl, masking } }
+        : { action: 'addBrand', brand: { pt, name, mid, display, logoUrl, masking } };
+      const headers = state.useHistoryProxy ? { 'Content-Type': 'application/json' } : undefined;
+      const resp = await fetch(targetUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const res = await resp.json();
+      if (!res || !res.success) {
+        throw new Error((res && res.error) || 'Gagal menyimpan brand ke Google Sheet.');
+      }
+      state.brandsData.push({ pt, name, mid, display, logoUrl, masking });
+      this.resetNewBrandForm();
+      actions.showToast(`Brand "${name}" tersimpan ke Google Sheet.`);
+    } catch (err) {
+      alert('Gagal menyimpan brand: ' + (err.message || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevText || 'Simpan Brand'; }
     }
-    resultsBox.classList.add('show');
-  }
-
-  selectBrandWl(idx) {
-    const brand = state.brandsData[idx];
-    if (!brand) return;
-
-    document.getElementById('wlBrandName').value = brand.name;
-    document.getElementById('wlMid').value = brand.mid;
-
-    document.getElementById('wlBrandSearchInput').value = '';
-    document.getElementById('wlBrandSearchResults').classList.remove('show');
-
-    const tag = document.getElementById('wlBrandSelectedTag');
-    document.getElementById('wlBrandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    tag.classList.add('show');
-  }
-
-  clearSelectedBrandWl() {
-    document.getElementById('wlBrandSelectedTag').classList.remove('show');
-    document.getElementById('wlBrandName').value = '';
-    document.getElementById('wlMid').value = '';
-  }
-
-  handleBrandSearchMeta() {
-    actions.refreshBrandDataIfStale(actions.handleBrandSearchMeta);
-    const query = document.getElementById('metaBrandSearchInput').value.trim().toLowerCase();
-    const resultsBox = document.getElementById('metaBrandSearchResults');
-
-    if (!state.brandsData.length) {
-      resultsBox.innerHTML = '<div class="brand-no-result">Connect Google Sheets first to search brands</div>';
-      resultsBox.classList.add('show');
-      return;
-    }
-
-    const filtered = query
-      ? state.brandsData.filter(b => b.name.toLowerCase().includes(query) || b.mid.toLowerCase().includes(query))
-      : state.brandsData;
-
-    if (filtered.length === 0) {
-      resultsBox.innerHTML = '<div class="brand-no-result">No matching brand found</div>';
-    } else {
-      resultsBox.innerHTML = filtered.slice(0, 30).map((b) => {
-        const realIdx = state.brandsData.indexOf(b);
-        return `<div class="brand-result-item" onclick="selectBrandMeta(${realIdx})">
-          <div class="b-name">${actions.escapeHtml(b.name)}</div>
-          <div class="b-mid">${actions.escapeHtml(b.mid)}</div>
-        </div>`;
-      }).join('');
-    }
-    resultsBox.classList.add('show');
-  }
-
-  selectBrandMeta(idx) {
-    const brand = state.brandsData[idx];
-    if (!brand) return;
-
-    document.getElementById('metaBrandName').value = brand.name;
-    document.getElementById('metaMid').value = brand.mid;
-    document.getElementById('metaBrandMasking').value = brand.masking;
-
-    document.getElementById('metaBrandSearchInput').value = '';
-    document.getElementById('metaBrandSearchResults').classList.remove('show');
-
-    const tag = document.getElementById('metaBrandSelectedTag');
-    document.getElementById('metaBrandSelectedText').textContent = `✓ ${brand.name} (${brand.mid})`;
-    tag.classList.add('show');
-  }
-
-  clearSelectedBrandMeta() {
-    document.getElementById('metaBrandSelectedTag').classList.remove('show');
-    document.getElementById('metaBrandName').value = '';
-    document.getElementById('metaMid').value = '';
-    document.getElementById('metaBrandMasking').value = '';
   }
 }

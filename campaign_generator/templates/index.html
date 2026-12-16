@@ -1,45 +1,72 @@
 {% extends "base.html" %}
+{% block head_scripts %}
+  <script defer src="{{ url_for('static', filename='vendor/jspdf.umd.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/twemoji.min.js"></script>
+{% endblock %}
 {% block content %}
 <a class="skip-link" href="#campaign-workspace">Lewati navigasi</a>
 <div class="workspace-shell">
   <aside class="workspace-sidebar">
-    <div class="workspace-brand"><span class="brand-mark" aria-hidden="true">k.</span><div><strong>kuponku</strong><span>Campaign Generator</span></div></div>
+    <div class="sidebar-top-row">
+      <div class="workspace-brand">
+        <img src="{{ url_for('static', filename='pdf/kuponku_logo.png') }}" alt="Kuponku.id" class="brand-logo">
+        <span>Campaign Generator</span>
+      </div>
+      {% if auth_locked and current_user %}
+      <div class="user-session-bar">
+        <div class="user-session-info">
+          <strong id="sessionUserName">{{ current_user.name }}</strong>
+          <span>{{ 'Admin' if current_user.role == 'admin' else 'Sales' }}</span>
+        </div>
+        <a href="{{ url_for('logout', **{'as': current_user.username}) }}" class="logout-btn" id="logoutBtn">Keluar</a>
+      </div>
+      {% else %}
+      <div class="role-switcher" role="group" aria-label="Pilih role pengguna">
+        <button type="button" class="role-btn" id="roleBtn-sales" data-role="sales" onclick="setUserRole('sales')" aria-pressed="false">Sales</button>
+        <button type="button" class="role-btn active" id="roleBtn-admin" data-role="admin" onclick="setUserRole('admin')" aria-pressed="true">Admin</button>
+      </div>
+      {% endif %}
+    </div>
     <nav class="workspace-nav" aria-label="Jenis campaign">
       <p class="nav-label">CAMPAIGN</p>
         <button type="button" class="type-btn" id="btn-performax" onclick="selectCampaignType('performax')"><span class="nav-index" aria-hidden="true">01</span><span>Performax</span></button>
         <button type="button" class="type-btn" id="btn-kuponku-sms" onclick="selectCampaignType('kuponku-sms')"><span class="nav-index" aria-hidden="true">02</span><span>Kuponku SMS</span></button>
-        <button type="button" class="type-btn" id="btn-kuponku-meta" onclick="selectCampaignType('kuponku-meta')"><span class="nav-index" aria-hidden="true">03</span><span>Kuponku Meta</span></button>
-        <button type="button" class="type-btn" id="btn-whatsapp-lba" onclick="selectCampaignType('whatsapp-lba')"><span class="nav-index" aria-hidden="true">04</span><span>WhatsApp LBA/TGT</span></button>
-        <button type="button" class="type-btn" id="btn-sms-lba" onclick="selectCampaignType('sms-lba')"><span class="nav-index" aria-hidden="true">05</span><span>SMS LBA/TGT</span></button>
-        <button type="button" class="type-btn" id="btn-medsos" onclick="selectCampaignType('medsos')"><span class="nav-index" aria-hidden="true">06</span><span>Medsos</span></button>
+        <button type="button" class="type-btn" id="btn-whatsapp-lba" onclick="selectCampaignType('whatsapp-lba')"><span class="nav-index" aria-hidden="true">03</span><span>WhatsApp LBA/TGT</span></button>
+        <button type="button" class="type-btn" id="btn-sms-lba" onclick="selectCampaignType('sms-lba')"><span class="nav-index" aria-hidden="true">04</span><span>SMS LBA/TGT</span></button>
+        <button type="button" class="type-btn" id="btn-medsos" onclick="selectCampaignType('medsos')"><span class="nav-index" aria-hidden="true">05</span><span>Medsos</span></button>
       <div class="nav-utilities">
         <p class="nav-label">KELOLA</p>
+        <button type="button" class="type-btn" id="btn-add-brand" onclick="selectCampaignType('add-brand')"><span class="nav-index" aria-hidden="true">+</span><span>Tambah Brand</span></button>
         <button type="button" class="type-btn" id="btn-history" onclick="selectCampaignType('history')"><span class="nav-index" aria-hidden="true">&#8627;</span><span>Riwayat campaign</span></button>
-        <button type="button" class="type-btn" id="btn-database" onclick="selectCampaignType('database')"><span class="nav-index" aria-hidden="true">&#8627;</span><span>Koneksi data</span></button>
       </div>
     </nav>
     <div class="sidebar-note">Dari brief ke visual.<br><span>Siapkan materi campaign dalam satu tempat.</span></div>
   </aside>
   <main class="workspace-main" id="campaign-workspace" tabindex="-1">
     <header class="workspace-header">
-      <p class="workspace-breadcrumb">Campaign Generator <span aria-hidden="true">/</span> <span id="workspace-section">Campaign</span></p>
+      <div class="workspace-header-top">
+        <p class="workspace-breadcrumb">Campaign Generator <span aria-hidden="true">/</span> <span id="workspace-section">Campaign</span></p>
+        <div class="workspace-header-actions">
+          <span class="role-badge" id="workspace-role-badge">Mode Admin · Campaign Visual</span>
+          <button type="button" class="btn-import-json admin-only-inline" onclick="triggerImportJson()" title="Muat file JSON brief dari Sales">Impor Brief JSON</button>
+          <input type="file" id="adminImportJsonInput" accept=".json,application/json" style="display:none" onchange="handleImportJsonFile(this)">
+        </div>
+      </div>
       <h1 id="workspace-title">Performax</h1>
       <p id="workspace-description">Satu brief untuk beberapa channel. Lengkapi informasi, lalu buat preview campaign.</p>
     </header>
     <div class="workspace-content">
   {% include "partials/performax.html" %}
 
-  <!-- Database Tab: Google Sheets + Campaign History connection settings -->
-  {% include "partials/database.html" %}
+  <!-- Add Brand Tab -->
+  {% include "partials/add_brand.html" %}
 
   <!-- Campaign History Tab (shows all campaigns generated, across all types) -->
   {% include "partials/history.html" %}
 
   <!-- Kuponku SMS Form -->
   {% include "partials/sms.html" %}
-
-  <!-- Kuponku Meta Form -->
-  {% include "partials/meta.html" %}
 
   <!-- SMS LBA/TGT Form -->
   {% include "partials/sms_lba.html" %}
@@ -55,8 +82,33 @@
     Pilih channel campaign untuk memulai.
   </div>
 
+  <!-- Sales Brief Handoff Result -->
+  <section class="card sales-brief-result" id="salesBriefResult" style="display:none;" aria-live="polite">
+    <div class="sales-result-header">
+      <div>
+        <span class="sales-result-badge">Siap Diteruskan</span>
+        <h2>Brief Campaign Siap Dikirim ke Admin</h2>
+      </div>
+      <button type="button" class="icon-btn" onclick="closeSalesBriefResult()" aria-label="Tutup ringkasan brief">Tutup</button>
+    </div>
+    <div class="sales-result-grid">
+      <div><span>Brand</span><strong id="salesResultBrand">-</strong></div>
+      <div><span>Platform</span><strong id="salesResultType">-</strong></div>
+      <div><span>MID</span><strong id="salesResultMid">-</strong></div>
+      <div><span>Periode</span><strong id="salesResultPeriod">-</strong></div>
+    </div>
+    <div class="sales-result-actions">
+      <button type="button" class="btn btn-primary" onclick="salesDownloadJson()">Unduh JSON Brief</button>
+      <button type="button" class="btn btn-secondary" onclick="salesCopyBrief()">Salin Ringkasan</button>
+      <button type="button" class="btn btn-secondary" onclick="salesShareWhatsapp()">Kirim via WhatsApp</button>
+    </div>
+  </section>
+
     </div>
     <footer class="workspace-footer">Kuponku &middot; Campaign operations</footer>
   </main>
 </div>
+{% endblock %}
+{% block body_scripts %}
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% endblock %}

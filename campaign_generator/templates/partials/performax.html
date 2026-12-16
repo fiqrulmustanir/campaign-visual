@@ -9,30 +9,30 @@
     <div class="performax-form-grid">
       <div class="performax-form-stack">
         <div class="card">
-          <div class="card-title">1. Informasi brand</div>
+          <div class="card-title">Informasi brand</div>
           <div class="field">
-            <label>Cari brand <span class="required">*</span></label>
+            <label>Nama brand <span class="required">*</span></label>
             <div class="brand-search-wrap">
-              <input type="text" id="performaxBrandSearchInput" placeholder="Ketik untuk mencari nama brand..." autocomplete="off" oninput="handleBrandSearchPerformax()" onfocus="handleBrandSearchPerformax()">
+              <input type="text" id="performaxBrandName" placeholder="Ketik untuk mencari nama brand..." autocomplete="off" oninput="handleBrandSearchPerformax()" onfocus="handleBrandSearchPerformax()">
               <div class="brand-search-results" id="performaxBrandSearchResults"></div>
             </div>
-            <div class="brand-selected-tag" id="performaxBrandSelectedTag"><span id="performaxBrandSelectedText"></span><button type="button" onclick="clearSelectedBrandPerformax()">×</button></div>
+            <div class="brand-selected-tag" id="performaxBrandSelectedTag"><span id="performaxBrandSelectedText"></span><button type="button" class="brand-clear-btn" onclick="clearSelectedBrandPerformax()" aria-label="Hapus brand terpilih">×</button></div>
           </div>
-          <div class="field"><label>Nama brand <span class="required">*</span></label><input type="text" id="performaxBrandName" placeholder="e.g. Chatime"></div>
+          <div class="field"><label>Nama PT</label><input type="text" id="performaxPtName" placeholder="Otomatis terisi dari brand, atau ketik manual"></div>
           <div class="field-row">
-            <div class="field"><label>MID <span class="required">*</span></label><input type="text" id="performaxMid" placeholder="e.g. 123456"></div>
-            <div class="field"><label>Brand Masking</label><input type="text" id="performaxBrandMasking" placeholder="e.g. CHATIME"></div>
+            <div class="field"><label>MID <span class="required">*</span></label><input type="text" id="performaxMid" placeholder="Otomatis terisi, atau ketik manual"></div>
+            <div class="field"><label>Brand Masking <span class="required sales-only-inline">*</span></label><input type="text" id="performaxBrandMasking" placeholder="Otomatis terisi, atau ketik manual"></div>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">2. Detail campaign</div>
+          <div class="card-title">Detail campaign</div>
           <div class="field-row">
-            <div class="field"><label>Nomor invoice</label><input type="text" id="performaxInvoiceNumber" placeholder="mis. 13615"></div>
+            <div class="field"><label>Nomor Invoice</label><input type="text" id="performaxInvoiceNumber" placeholder="e.g. 13615"></div>
             <div class="field"><label>Metode pembayaran <span class="required">*</span></label><select id="performaxPaymentMethod"><option value="">Pilih metode pembayaran</option><option>Cost per Redeem</option><option>Cost per Click</option></select></div>
           </div>
           <div class="field-row">
-            <div class="field"><label>Periode campaign <span class="required">*</span></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div style="position:relative;"><input type="text" id="performaxStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px;width:100%;"><button type="button" class="date-picker-btn" onclick="openDatePicker('performaxStartDate')" title="Pilih tanggal mulai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button><input type="date" id="performaxStartDate_native" style="position:absolute;right:8px;top:6px;width:1px;height:1px;opacity:0;border:0;padding:0;" onchange="onNativeDatePicked('performaxStartDate')" tabindex="-1"></div><div style="position:relative;"><input type="text" id="performaxEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px;width:100%;"><button type="button" class="date-picker-btn" onclick="openDatePicker('performaxEndDate')" title="Pilih tanggal selesai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button><input type="date" id="performaxEndDate_native" style="position:absolute;right:8px;top:6px;width:1px;height:1px;opacity:0;border:0;padding:0;" onchange="onNativeDatePicked('performaxEndDate')" tabindex="-1"></div></div></div>
+            <div class="field"><label>Periode campaign <span class="required">*</span></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div style="position:relative;"><input type="text" id="performaxStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatPerformaxDateInput(this)" onblur="updatePerformaxDateFeedback({ showIncomplete: true })" style="padding-right:32px;width:100%;"><button type="button" class="date-picker-btn" onclick="openDatePicker('performaxStartDate')" title="Pilih tanggal mulai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button><input type="date" id="performaxStartDate_native" style="position:absolute;right:8px;top:6px;width:1px;height:1px;opacity:0;border:0;padding:0;" onchange="onNativeDatePicked('performaxStartDate')" tabindex="-1"></div><div style="position:relative;"><input type="text" id="performaxEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatPerformaxDateInput(this)" onblur="updatePerformaxDateFeedback({ showIncomplete: true })" style="padding-right:32px;width:100%;"><button type="button" class="date-picker-btn" onclick="openDatePicker('performaxEndDate')" title="Pilih tanggal selesai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button><input type="date" id="performaxEndDate_native" style="position:absolute;right:8px;top:6px;width:1px;height:1px;opacity:0;border:0;padding:0;" onchange="onNativeDatePicked('performaxEndDate')" tabindex="-1"></div></div><small id="performaxDateHint" class="field-hint sales-only-field" style="display:block;margin-top:5px;"></small></div>
             <div class="field">
               <label>Harga</label>
               <select id="performaxPricePreset" class="preset-select" onchange="onPresetSelectChange(this, 'performaxPrice')">
@@ -69,7 +69,7 @@
         </div>
 
         <div class="card">
-          <div class="card-title">3. Channel campaign</div>
+          <div class="card-title">Channel campaign</div>
           <div class="performax-options">
             <label class="performax-option"><input type="checkbox" value="sms" onchange="updatePerformaxSelection()"> SMS</label>
             <label class="performax-option"><input type="checkbox" value="meta-ads" onchange="updatePerformaxSelection()"> Meta Ads</label>
@@ -81,35 +81,52 @@
 
           <div id="performaxSmsFields" class="performax-channel-fields">
             <h4>SMS</h4>
+            <div class="field" id="performaxSmsBroadcastField">
+              <label>Jam Tayang (WITA)</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                <div>
+                  <div style="font-size:11px; color:#6b7280; margin-bottom:3px;">Mulai</div>
+                  <input type="time" id="performaxSmsBroadcastStart" value="06:00">
+                </div>
+                <div>
+                  <div style="font-size:11px; color:#6b7280; margin-bottom:3px;">Selesai</div>
+                  <input type="time" id="performaxSmsBroadcastEnd" value="20:00">
+                </div>
+              </div>
+            </div>
             <div class="field"><label>Whitelist Numbers</label><textarea id="performaxSmsWhitelist" style="height:64px;" placeholder="Masukkan nomor whitelist"></textarea></div>
-            <div class="field"><label>Wording SMS <span style="font-weight:400;color:#6b7280;">(maks. 160 karakter)</span></label><div class="performax-counted-field"><textarea id="performaxSmsWording" style="height:90px;" data-limit="160" placeholder="Tulis wording SMS" oninput="updatePerformaxCounter(this, 'performaxSmsWordingCount')"></textarea><span class="char-count" id="performaxSmsWordingCount">0/160</span></div></div>
+            <div class="field"><label>Wording SMS <span class="required sales-only-inline">*</span> <span id="performaxSmsWordingLimitHint" style="font-weight:400;color:#6b7280;">(maks. 160 karakter)</span></label><div class="performax-counted-field"><textarea id="performaxSmsWording" style="height:90px;" data-limit="160" placeholder="Tulis wording SMS" oninput="updatePerformaxCounter(this, 'performaxSmsWordingCount')"></textarea><span class="char-count" id="performaxSmsWordingCount">0/160</span></div></div>
           </div>
 
           <div id="performaxMetaFields" class="performax-channel-fields">
             <h4>Meta Ads</h4>
-            <div class="field"><label>Caption</label><textarea id="performaxMetaCaption" class="performax-auto-field" rows="2" placeholder="Tulis caption Meta Ads" oninput="autoResizePerformaxField(this)"></textarea></div>
-            <h4 style="margin-top:18px;">Mockup Meta Ads</h4>
-            <div class="field"><label>Nama Instagram</label><textarea id="performaxMetaMockupInstagramName" class="performax-auto-field" rows="1" placeholder="e.g. kuponku.id" oninput="autoResizePerformaxField(this)"></textarea></div>
-            <div class="field"><label>Key Visual Mockup</label><textarea id="performaxMetaMockupKeyVisual" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
-            <div class="field">
-              <label>Caption Mockup <span style="font-weight:400;color:#6b7280;">(maks. 44 karakter)</span></label>
-              <div class="performax-counted-field"><textarea id="performaxMetaMockupCaption" class="performax-auto-field" rows="2" data-limit="44" placeholder="Tulis caption untuk mockup" oninput="autoResizePerformaxField(this); updatePerformaxCounter(this, 'performaxMetaMockupCaptionCount')"></textarea><span class="char-count" id="performaxMetaMockupCaptionCount">0/44</span></div>
+            <div class="field"><label>Caption <span class="required sales-only-inline">*</span></label><textarea id="performaxMetaCaption" class="performax-auto-field" rows="2" placeholder="Tulis caption Meta Ads" oninput="autoResizePerformaxField(this)"></textarea></div>
+            <div class="admin-only-field">
+              <h4 style="margin-top:18px;">Mockup Meta Ads</h4>
+              <div class="field"><label>Nama Instagram</label><textarea id="performaxMetaMockupInstagramName" class="performax-auto-field" rows="1" placeholder="e.g. kuponku.id" oninput="autoResizePerformaxField(this)"></textarea></div>
+              <div class="field"><label>Key Visual Mockup</label><textarea id="performaxMetaMockupKeyVisual" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
+              <div class="field">
+                <label>Caption Mockup <span style="font-weight:400;color:#6b7280;">(maks. 44 karakter)</span></label>
+                <div class="performax-counted-field"><textarea id="performaxMetaMockupCaption" class="performax-auto-field" rows="2" data-limit="44" placeholder="Tulis caption untuk mockup" oninput="autoResizePerformaxField(this); updatePerformaxCounter(this, 'performaxMetaMockupCaptionCount')"></textarea><span class="char-count" id="performaxMetaMockupCaptionCount">0/44</span></div>
+              </div>
             </div>
           </div>
 
           <div id="performaxTiktokFields" class="performax-channel-fields">
             <h4>TikTok Ads</h4>
-            <div class="field"><label>Key Visual URL</label><input type="url" id="performaxTiktokKeyVisual" placeholder="https://example.com/image.jpg"></div>
-            <div class="field"><label>Caption</label><textarea id="performaxTiktokCaption" style="height:90px;" placeholder="Tulis caption TikTok Ads"></textarea></div>
-            <h4 style="margin-top:18px;">Mockup TikTok Ads</h4>
-            <div class="field"><label>Nama Akun TikTok</label><textarea id="performaxTiktokAccountName" class="performax-auto-field" rows="1" placeholder="e.g. kuponku.id" oninput="autoResizePerformaxField(this)"></textarea></div>
-            <div class="field"><label>URL Image Mockup</label><textarea id="performaxTiktokMockupImage" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
+            <div class="field admin-only-field"><label>Key Visual URL</label><input type="url" id="performaxTiktokKeyVisual" placeholder="https://example.com/image.jpg"></div>
+            <div class="field"><label>Caption <span class="required sales-only-inline">*</span></label><textarea id="performaxTiktokCaption" style="height:90px;" placeholder="Tulis caption TikTok Ads"></textarea></div>
+            <div class="admin-only-field">
+              <h4 style="margin-top:18px;">Mockup TikTok Ads</h4>
+              <div class="field"><label>Nama Akun TikTok</label><textarea id="performaxTiktokAccountName" class="performax-auto-field" rows="1" placeholder="e.g. kuponku.id" oninput="autoResizePerformaxField(this)"></textarea></div>
+              <div class="field"><label>URL Image Mockup</label><textarea id="performaxTiktokMockupImage" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
+            </div>
           </div>
 
           <div id="performaxGoogleFields" class="performax-channel-fields">
             <h4>Google Ads</h4>
             <div class="field">
-              <label>Headline <span class="required">*</span> <span style="font-weight:400;color:#6b7280;">(minimal 3 headline, maks. 30 karakter)</span></label>
+              <label>Headline <span class="required admin-only-inline">*</span> <span style="font-weight:400;color:#6b7280;">(<span class="admin-only-inline">minimal 3 headline, </span>maks. 30 karakter)</span></label>
               <div id="performaxGoogleHeadlineList">
                 <div class="performax-counted-field"><textarea id="performaxGoogleHeadline1" class="performax-auto-field" rows="1" data-google-field="headline" data-limit="30" placeholder="Headline 1" aria-label="Google Ads Headline 1" oninput="autoResizePerformaxField(this); updatePerformaxGoogleCounter(this, 'performaxGoogleHeadline1Count')"></textarea><span class="char-count" id="performaxGoogleHeadline1Count">0/30</span></div>
                 <div class="performax-counted-field" style="margin-top:8px;"><textarea id="performaxGoogleHeadline2" class="performax-auto-field" rows="1" data-google-field="headline" data-limit="30" placeholder="Headline 2" aria-label="Google Ads Headline 2" oninput="autoResizePerformaxField(this); updatePerformaxGoogleCounter(this, 'performaxGoogleHeadline2Count')"></textarea><span class="char-count" id="performaxGoogleHeadline2Count">0/30</span></div>
@@ -118,44 +135,46 @@
               <button type="button" class="btn btn-secondary" style="margin-top:8px;" onclick="addPerformaxGoogleField('headline')">+ Tambah Headline</button>
             </div>
             <div class="field">
-              <label>Long Headline <span class="required">*</span> <span style="font-weight:400;color:#6b7280;">(minimal 1, maks. 90 karakter)</span></label>
+              <label>Long Headline <span class="required admin-only-inline">*</span> <span style="font-weight:400;color:#6b7280;">(<span class="admin-only-inline">minimal 1, </span>maks. 90 karakter)</span></label>
               <div id="performaxGoogleLongHeadlineList"><div class="performax-counted-field"><textarea id="performaxGoogleLongHeadline1" class="performax-auto-field" rows="2" data-google-field="long-headline" data-limit="90" placeholder="Long Headline 1" oninput="autoResizePerformaxField(this); updatePerformaxGoogleCounter(this, 'performaxGoogleLongHeadline1Count')"></textarea><span class="char-count" id="performaxGoogleLongHeadline1Count">0/90</span></div></div>
               <button type="button" class="btn btn-secondary" style="margin-top:8px;" onclick="addPerformaxGoogleField('long-headline')">+ Tambah Long Headline</button>
             </div>
             <div class="field">
-              <label>Descriptions <span class="required">*</span> <span style="font-weight:400;color:#6b7280;">(minimal 2, maks. 90 karakter)</span></label>
+              <label>Descriptions <span class="required admin-only-inline">*</span> <span style="font-weight:400;color:#6b7280;">(<span class="admin-only-inline">minimal 2, </span>maks. 90 karakter)</span></label>
               <div id="performaxGoogleDescriptionList">
                 <div class="performax-counted-field"><textarea id="performaxGoogleDescription1" class="performax-auto-field" rows="2" data-google-field="description" data-limit="90" placeholder="Description 1" oninput="autoResizePerformaxField(this); updatePerformaxGoogleCounter(this, 'performaxGoogleDescription1Count')"></textarea><span class="char-count" id="performaxGoogleDescription1Count">0/90</span></div>
                 <div class="performax-counted-field" style="margin-top:8px;"><textarea id="performaxGoogleDescription2" class="performax-auto-field" rows="2" data-google-field="description" data-limit="90" placeholder="Description 2" oninput="autoResizePerformaxField(this); updatePerformaxGoogleCounter(this, 'performaxGoogleDescription2Count')"></textarea><span class="char-count" id="performaxGoogleDescription2Count">0/90</span></div>
               </div>
               <button type="button" class="btn btn-secondary" style="margin-top:8px;" onclick="addPerformaxGoogleField('description')">+ Tambah Description</button>
             </div>
-            <h4 style="margin-top:18px;">Mockup Google Ads</h4>
-            <div class="field"><label>Nama Web</label><textarea id="performaxGoogleWebsiteName" class="performax-auto-field" rows="1" placeholder="e.g. Kuponku" oninput="autoResizePerformaxField(this)"></textarea></div>
+            <div class="admin-only-field">
+              <h4 style="margin-top:18px;">Mockup Google Ads</h4>
+              <div class="field"><label>Nama Web</label><textarea id="performaxGoogleWebsiteName" class="performax-auto-field" rows="1" placeholder="e.g. Kuponku" oninput="autoResizePerformaxField(this)"></textarea></div>
+            </div>
           </div>
 
           <div id="performaxOpenaiFields" class="performax-channel-fields">
             <h4>OpenAI Ads</h4>
-            <div class="field"><label>Key Visual URL</label><textarea id="performaxOpenaiKeyVisual" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
+            <div class="field admin-only-field"><label>Key Visual URL</label><textarea id="performaxOpenaiKeyVisual" class="performax-auto-field" rows="1" placeholder="https://example.com/image.jpg" oninput="autoResizePerformaxField(this)"></textarea></div>
             <div class="field"><label>Title / Headline <span style="font-weight:400;color:#6b7280;">(maks. 50 karakter)</span></label><div class="performax-counted-field"><textarea id="performaxOpenaiTitle" class="performax-auto-field" rows="2" data-limit="50" maxlength="50" placeholder="Tulis title atau headline" oninput="autoResizePerformaxField(this); updatePerformaxCounter(this, 'performaxOpenaiTitleCount')"></textarea><span class="char-count" id="performaxOpenaiTitleCount">0/50</span></div></div>
             <div class="field"><label>Description <span style="font-weight:400;color:#6b7280;">(maks. 100 karakter)</span></label><div class="performax-counted-field"><textarea id="performaxOpenaiDescription" class="performax-auto-field" rows="3" data-limit="100" maxlength="100" placeholder="Tulis description OpenAI Ads" oninput="autoResizePerformaxField(this); updatePerformaxCounter(this, 'performaxOpenaiDescriptionCount')"></textarea><span class="char-count" id="performaxOpenaiDescriptionCount">0/100</span></div></div>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">4. Landing Page</div>
-          <div class="field"><label>URL Key Visual</label><input type="url" id="performaxJourneyKeyVisual" placeholder="https://example.com/image.jpg"></div>
+          <div class="card-title">Landing Page</div>
+          <div class="field admin-only-field"><label>URL Key Visual</label><input type="url" id="performaxJourneyKeyVisual" placeholder="https://example.com/image.jpg"></div>
           <div class="field">
             <label>Syarat &amp; Ketentuan</label>
             <div style="display:flex; gap:6px; margin-bottom:6px;">
               <button type="button" class="icon-btn" onclick="applyListFormat(this, 'bullet')" title="Buat bullet list">• Bullet</button>
               <button type="button" class="icon-btn" onclick="applyListFormat(this, 'number')" title="Buat numbered list">1. Number</button>
             </div>
-            <textarea id="performaxTerms" style="height:90px;" placeholder="Masukkan syarat dan ketentuan" onkeydown="handlePerformaxTermsKeydown(this, event)"></textarea>
+            <textarea id="performaxTerms" style="height:90px;" placeholder="Masukkan syarat dan ketentuan" onkeydown="handleListContinueKeydown(this, event)"></textarea>
           </div>
           <div class="field"><label>Highlight Text</label><input type="text" id="performaxHighlight" placeholder="e.g. Buy 1 Get 1"></div>
           <div class="field" id="performaxClickCtaField" style="display:none;"><label>URL CTA</label><input type="url" id="performaxClickCtaUrl" placeholder="https://example.com/promo"></div>
-          <div class="field" id="performaxClickMockupField" style="display:none;"><label>URL Mockup</label><input type="url" id="performaxClickMockupUrl" placeholder="https://example.com/image.jpg"><small style="display:block;margin-top:5px;color:#6b7280;font-size:12px;">Gambar halaman tujuan (HP ke-4 di journey Click). Link tidak ditampilkan di PDF.</small></div>
+          <div class="field admin-only-field" id="performaxClickMockupField" style="display:none;"><label>URL Mockup</label><input type="url" id="performaxClickMockupUrl" placeholder="https://example.com/image.jpg"><small style="display:block;margin-top:5px;color:#6b7280;font-size:12px;">Gambar halaman tujuan (HP ke-4 di journey Click). Link tidak ditampilkan di PDF.</small></div>
         </div>
 
         <div class="btn-row">

@@ -12,23 +12,23 @@
         <div class="card">
           <div class="card-title">Informasi brand</div>
           <div class="field">
-            <label>Cari brand <span class="required">*</span></label>
+            <label>Nama brand <span class="required">*</span></label>
             <div class="brand-search-wrap">
-              <input type="text" id="medsosBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchMedsos()" onfocus="handleBrandSearchMedsos()">
+              <input type="text" id="medsosBrandName" placeholder="Ketik untuk mencari nama brand..." autocomplete="off" oninput="handleBrandSearchMedsos()" onfocus="handleBrandSearchMedsos()">
               <div class="brand-search-results" id="medsosBrandSearchResults"></div>
             </div>
             <div class="brand-selected-tag" id="medsosBrandSelectedTag">
               <span id="medsosBrandSelectedText"></span>
-              <button class="brand-clear-btn" onclick="clearSelectedBrandMedsos()">Clear</button>
+              <button type="button" class="brand-clear-btn" onclick="clearSelectedBrandMedsos()" aria-label="Hapus brand terpilih">×</button>
             </div>
           </div>
           <div class="field">
-            <label>Nama brand <span class="required">*</span></label>
-            <input type="text" id="medsosBrandName" placeholder="Auto-filled from search, or type manually">
+            <label>Nama PT</label>
+            <input type="text" id="medsosPtName" placeholder="Otomatis terisi dari brand, atau ketik manual">
           </div>
           <div class="field">
             <label>MID <span class="required">*</span></label>
-            <input type="text" id="medsosMid" placeholder="Auto-filled">
+            <input type="text" id="medsosMid" placeholder="Otomatis terisi, atau ketik manual">
           </div>
         </div>
 
@@ -55,26 +55,27 @@
             </div>
           </div>
           <div class="field">
-            <label>Periode campaign</label>
+            <label>Periode campaign <span class="required sales-only-inline">*</span></label>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
               <div style="position:relative;">
-                <input type="text" id="medsosStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <input type="text" id="medsosStartDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatSalesDateInput(this, 'medsos')" onblur="updateSalesDateRangeFeedback('medsosStartDate', 'medsosEndDate', 'medsosDateHint', { showIncomplete: true })" style="padding-right:32px; width:100%;">
                 <button type="button" class="date-picker-btn" onclick="openDatePicker('medsosStartDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
                 <input type="date" id="medsosStartDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('medsosStartDate')" tabindex="-1">
               </div>
               <div style="position:relative;">
-                <input type="text" id="medsosEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;">
+                <input type="text" id="medsosEndDate" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatSalesDateInput(this, 'medsos')" onblur="updateSalesDateRangeFeedback('medsosStartDate', 'medsosEndDate', 'medsosDateHint', { showIncomplete: true })" style="padding-right:32px; width:100%;">
                 <button type="button" class="date-picker-btn" onclick="openDatePicker('medsosEndDate')" title="Pick a date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
                 <input type="date" id="medsosEndDate_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('medsosEndDate')" tabindex="-1">
               </div>
             </div>
+            <small id="medsosDateHint" class="field-hint sales-only-field" style="display:block; margin-top:5px;"></small>
           </div>
           <div class="field">
             <label>Placement</label>
             <input type="text" id="medsosPlacement" placeholder="e.g. Instagram Feed, Facebook Feed">
           </div>
           <div class="field">
-            <label>Link Fanpage</label>
+            <label>Link Fanpage <span class="required sales-only-inline">*</span></label>
             <input type="url" id="medsosLinkFanpage" placeholder="https://facebook.com/yourpage">
           </div>
         </div>
@@ -89,8 +90,8 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="generateCampaignMedsos()">▶ Generate</button>
-          <button class="btn btn-secondary" onclick="resetFormMedsos()">⟲ Reset</button>
+          <button class="btn btn-primary" onclick="generateCampaignMedsos()">Buat preview</button>
+          <button class="btn btn-secondary" onclick="resetFormMedsos()">Reset form</button>
         </div>
       </div>
 

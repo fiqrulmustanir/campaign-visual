@@ -16,7 +16,7 @@ class EmailDraftService:
         if not isinstance(recipients, list) or any(
             not isinstance(value, str) or "\n" in value or "\r" in value for value in recipients
         ):
-            raise ValueError("CC harus berupa daftar alamat email.")
+            raise ValueError("CC harus berupa daftar alamat email.")    
         brand = data["brand_name"]
         period = data.get("campaign_period", "")
         if period.strip() == "-":
@@ -42,15 +42,21 @@ class EmailDraftService:
         data = campaign.data
         kind = data["campaign_type"]
         if kind == "Kuponku SMS":
-            return [f"Key Visual Content {i} : {item['url_key_visual']}" for i, item in enumerate(data.get("campaign_contents", []), 1) if item.get("url_key_visual")]
-        if kind == "Kuponku Meta" and (data.get("meta_ads") or {}).get("key_visual"):
-            return [f"Key Visual Meta Ads : {data['meta_ads']['key_visual']}"]
+            return [
+                f"Key Visual Content {i} : {item['url_key_visual']}"
+                for i, item in enumerate(data.get("campaign_contents", []), 1)
+                if item.get("url_key_visual") and not str(item["url_key_visual"]).startswith("data:")
+            ]
         if kind == "Kuponku Performax":
             urls = [url.strip() for url in data.get("key_visual", "").splitlines() if url.strip()]
             return [f"Key Visual{' ' + str(i) if len(urls) > 1 else ''} : {url}" for i, url in enumerate(urls, 1)]
         if kind in {"WhatsApp LBA", "WhatsApp Targeted", "WhatsApp LBA/TGT"}:
             if data.get("format") == "Carrousel":
-                return [f"Card {i} Image : {item['image']}" for i, item in enumerate(data.get("cards", []), 1) if item.get("image")]
-            if data.get("key_visual"):
+                return [
+                    f"Card {i} Image : {item['image']}"
+                    for i, item in enumerate(data.get("cards", []), 1)
+                    if item.get("image") and not str(item["image"]).startswith("data:")
+                ]
+            if data.get("key_visual") and not str(data["key_visual"]).startswith("data:"):
                 return [f"Key Visual : {data['key_visual']}"]
         return []

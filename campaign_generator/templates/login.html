@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="login-shell">
+  <section class="login-card" aria-labelledby="login-heading">
+    <div class="login-brand">
+      <img src="{{ url_for('static', filename='pdf/kuponku_logo.png') }}" alt="Kuponku.id" class="login-logo">
+      <span class="login-subtitle">Campaign Generator</span>
+    </div>
+    <h1 id="login-heading">Masuk ke Akun</h1>
+    <p class="login-desc">Gunakan akun yang terdaftar untuk melanjutkan.</p>
+
+    {% if error %}
+    <div class="login-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login') }}" class="login-form">
+      <div class="field">
+        <label for="loginUsername">Username</label>
+        <input type="text" id="loginUsername" name="username" value="{{ username or '' }}" autocomplete="username" required autofocus placeholder="Masukkan username">
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" name="password" autocomplete="current-password" required placeholder="Masukkan password">
+      </div>
+      <button type="submit" class="btn btn-primary login-submit">Masuk</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

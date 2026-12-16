@@ -1,0 +1,37 @@
+<div id="add-brand-tab" style="display:none;">
+  <div class="card" style="max-width: 780px;">
+    <div class="card-title">Tambah Brand Baru ke Sheet</div>
+    <div class="field">
+      <label for="newBrandPt">Nama PT</label>
+      <input type="text" id="newBrandPt" placeholder="e.g. PT SARI CHICKEN INDONESIA">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="newBrandName">Nama brand <span class="required">*</span></label>
+        <input type="text" id="newBrandName" placeholder="e.g. POPEYES">
+      </div>
+      <div class="field">
+        <label for="newBrandMid">MID <span class="required">*</span></label>
+        <input type="text" id="newBrandMid" placeholder="e.g. ID-01228">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="newBrandDisplay">Brand Display</label>
+        <input type="text" id="newBrandDisplay" placeholder="e.g. POPEYES">
+      </div>
+      <div class="field">
+        <label for="newBrandMasking">Brand Masking</label>
+        <input type="text" id="newBrandMasking" placeholder="e.g. POPEYES">
+      </div>
+    </div>
+    <div class="field">
+      <label for="newBrandLogoUrl">Logo Brand URL <span style="font-weight:400; color:#64748b;">(opsional)</span></label>
+      <input type="url" id="newBrandLogoUrl" placeholder="https://drive.google.com/file/d/.../view?usp=sharing">
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="saveNewBrandBtn" onclick="saveNewBrand()">Simpan Brand</button>
+      <button type="button" class="btn btn-secondary" onclick="resetNewBrandForm()">Reset form</button>
+    </div>
+  </div>
+</div>

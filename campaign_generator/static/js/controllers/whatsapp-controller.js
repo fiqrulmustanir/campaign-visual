@@ -6,8 +6,8 @@ export class WhatsappController {
     return `
       <div class="field-row" id="wl-date-row-${id}" style="align-items:flex-end; margin-bottom:8px;">
         <div class="field" style="flex:1; position:relative; margin-bottom:0;">
-          <input type="text" class="wl-date-input" id="wlDate-${id}" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatDateInput(this)" style="padding-right:32px; width:100%;" value="${actions.escapeAttr(value)}">
-          <button type="button" class="date-picker-btn" onclick="openDatePicker('wlDate-${id}')" title="Pick a date">📅</button>
+          <input type="text" class="wl-date-input" id="wlDate-${id}" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" oninput="formatSalesSingleDateInput(this)" onblur="updateSalesSingleDateFeedback(this, { showIncomplete: true })" style="padding-right:32px; width:100%;" value="${actions.escapeAttr(value)}">
+          <button type="button" class="date-picker-btn" onclick="openDatePicker('wlDate-${id}')" title="Pilih tanggal">${actions.calendarIconSvg()}</button>
           <input type="date" id="wlDate-${id}_native" style="position:absolute; right:8px; top:6px; width:1px; height:1px; opacity:0; border:0; padding:0;" onchange="onNativeDatePicked('wlDate-${id}')" tabindex="-1">
         </div>
         <button type="button" class="icon-btn danger" onclick="removeWlDateRow(${sectionId}, ${id})" title="Remove date" style="margin-bottom:2px;">🗑</button>
@@ -21,7 +21,12 @@ export class WhatsappController {
     const wrapper = document.createElement('div');
     wrapper.innerHTML = actions.createWlDateRowHTML(sectionId, id, value);
     const list = document.getElementById('wl-dates-list-' + sectionId);
-    if (list) list.appendChild(wrapper.firstElementChild);
+    if (list) {
+      const row = wrapper.firstElementChild;
+      list.appendChild(row);
+      const input = row.querySelector('.wl-date-input');
+      if (input) actions.updateSalesSingleDateFeedback?.(input);
+    }
   }
 
   removeWlDateRow(sectionId, id) {
@@ -33,13 +38,18 @@ export class WhatsappController {
     }
     const row = document.getElementById('wl-date-row-' + id);
     if (row) row.remove();
+    const first = list.querySelector('.wl-date-input');
+    if (first) actions.updateSalesSingleDateFeedback?.(first);
   }
 
   selectWlType(wlType) {
     window.wlType = wlType;
-    document.getElementById('btn-wl-type-LBA').classList.toggle('active', wlType === 'LBA');
-    document.getElementById('btn-wl-type-Targeted').classList.toggle('active', wlType === 'Targeted');
-    document.getElementById('wlProfilingSection').style.display = wlType === 'Targeted' ? 'block' : 'none';
+    const lbaBtn = document.getElementById('btn-wl-type-LBA');
+    const tgtBtn = document.getElementById('btn-wl-type-Targeted');
+    lbaBtn.classList.toggle('active', wlType === 'LBA');
+    tgtBtn.classList.toggle('active', wlType === 'Targeted');
+    lbaBtn.setAttribute('aria-pressed', wlType === 'LBA' ? 'true' : 'false');
+    tgtBtn.setAttribute('aria-pressed', wlType === 'Targeted' ? 'true' : 'false');
     // Long-Lat only means something for LBA (location-based) campaigns, so hide it
     // across every Campaign Content section when the campaign is Targeted.
     document.querySelectorAll('#wlContentList .wl-longLatField').forEach(el => {
@@ -49,8 +59,12 @@ export class WhatsappController {
 
   selectWlFormat(format) {
     window.wlFormat = format;
-    document.getElementById('btn-wl-format-Reguler').classList.toggle('active', format === 'Reguler');
-    document.getElementById('btn-wl-format-Carrousel').classList.toggle('active', format === 'Carrousel');
+    const regBtn = document.getElementById('btn-wl-format-Reguler');
+    const carBtn = document.getElementById('btn-wl-format-Carrousel');
+    regBtn.classList.toggle('active', format === 'Reguler');
+    carBtn.classList.toggle('active', format === 'Carrousel');
+    regBtn.setAttribute('aria-pressed', format === 'Reguler' ? 'true' : 'false');
+    carBtn.setAttribute('aria-pressed', format === 'Carrousel' ? 'true' : 'false');
     document.querySelectorAll('#wlContentList .wl-reguler-fields').forEach(el => {
       el.style.display = format === 'Reguler' ? 'block' : 'none';
     });
@@ -67,15 +81,22 @@ export class WhatsappController {
     }
   }
 
+  syncWlRoleUi() {
+    document.querySelectorAll('#wlContentList .wl-content-section').forEach(sec => {
+      actions.updateWlSectionWordingCount(parseInt(sec.dataset.sectionId, 10));
+    });
+  }
+
   updateWlSectionWordingCount(id) {
     const sec = document.getElementById('wl-content-section-' + id);
     if (!sec) return;
     const input = sec.querySelector('.wl-wording');
     const countEl = sec.querySelector('.wl-wordingCount');
     const warnEl = sec.querySelector('.wl-wordingWarning');
+    const limit = state.userRole === 'sales' ? 480 : 980;
     const length = input.value.length;
-    countEl.textContent = length + '/980';
-    if (length > 980) {
+    countEl.textContent = length + '/' + limit;
+    if (length > limit) {
       countEl.classList.add('over');
       warnEl.style.display = 'inline';
       input.style.borderColor = '#dc2626';
@@ -83,6 +104,76 @@ export class WhatsappController {
       countEl.classList.remove('over');
       warnEl.style.display = 'none';
       input.style.borderColor = '';
+    }
+  }
+
+  getWlSectionKeyVisual(sec) {
+    const uploaded = sec.querySelector('.wl-keyVisualDataUrl')?.value?.trim() || '';
+    if (uploaded) return uploaded;
+    return sec.querySelector('.wl-keyVisual')?.value?.trim() || '';
+  }
+
+  triggerWlKeyVisualUpload(btn) {
+    const sec = btn.closest('.wl-content-section');
+    const fileInput = sec ? sec.querySelector('.wl-keyVisualFile') : null;
+    if (fileInput) {
+      fileInput.value = '';
+      fileInput.click();
+    }
+  }
+
+  onWlKeyVisualUrlInput(input) {
+    const sec = input.closest('.wl-content-section');
+    if (!sec) return;
+    if (input.value.trim()) {
+      const hidden = sec.querySelector('.wl-keyVisualDataUrl');
+      const preview = sec.querySelector('.wl-keyVisualUploadPreview');
+      const fileInput = sec.querySelector('.wl-keyVisualFile');
+      if (hidden) hidden.value = '';
+      if (fileInput) fileInput.value = '';
+      if (preview) preview.style.display = 'none';
+    }
+  }
+
+  clearWlKeyVisualUpload(btn) {
+    const sec = btn.closest('.wl-content-section');
+    if (!sec) return;
+    const hidden = sec.querySelector('.wl-keyVisualDataUrl');
+    const preview = sec.querySelector('.wl-keyVisualUploadPreview');
+    const thumb = sec.querySelector('.wl-keyVisualThumb');
+    const nameEl = sec.querySelector('.wl-keyVisualFileName');
+    const fileInput = sec.querySelector('.wl-keyVisualFile');
+    if (hidden) hidden.value = '';
+    if (fileInput) fileInput.value = '';
+    if (thumb) thumb.src = '';
+    if (nameEl) nameEl.textContent = '';
+    if (preview) preview.style.display = 'none';
+  }
+
+  async handleWlKeyVisualFile(fileInput) {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      alert('Pilih file gambar (JPG, PNG, WEBP, dll).');
+      fileInput.value = '';
+      return;
+    }
+    const sec = fileInput.closest('.wl-content-section');
+    if (!sec) return;
+    try {
+      const dataUrl = await actions.readImageFileAsCompactDataUrl(file);
+      const urlInput = sec.querySelector('.wl-keyVisual');
+      const hidden = sec.querySelector('.wl-keyVisualDataUrl');
+      const preview = sec.querySelector('.wl-keyVisualUploadPreview');
+      const thumb = sec.querySelector('.wl-keyVisualThumb');
+      const nameEl = sec.querySelector('.wl-keyVisualFileName');
+      if (urlInput) urlInput.value = '';
+      if (hidden) hidden.value = dataUrl;
+      if (thumb) thumb.src = dataUrl;
+      if (nameEl) nameEl.textContent = file.name || 'Gambar terunggah';
+      if (preview) preview.style.display = 'flex';
+    } catch (err) {
+      alert(err.message || 'Gagal memproses gambar.');
     }
   }
 
@@ -105,6 +196,9 @@ export class WhatsappController {
     const format = window.wlFormat || 'Reguler';
     const wlType = window.wlType || 'LBA';
     const hasButton2 = !!(data.buttonText2 || data.cta2);
+    const rawKeyVisual = String(data.keyVisual || '').trim();
+    const isDataUrl = /^data:image\//i.test(rawKeyVisual);
+    const wordingLimit = state.userRole === 'sales' ? 480 : 980;
     return `
       <div class="content-section wl-content-section" id="wl-content-section-${id}" data-section-id="${id}">
         <div class="content-section-header">
@@ -117,8 +211,19 @@ export class WhatsappController {
 
         <div class="wl-reguler-fields" style="display:${format === 'Reguler' ? 'block' : 'none'};">
           <div class="field">
-            <label>Key Visual (URL)</label>
-            <input type="url" class="wl-keyVisual" placeholder="https://example.com/image.jpg" value="${actions.escapeAttr(data.keyVisual)}">
+            <label>Key Visual</label>
+            <input type="url" class="wl-keyVisual" placeholder="https://example.com/image.jpg" value="${isDataUrl ? '' : actions.escapeAttr(rawKeyVisual)}" oninput="onWlKeyVisualUrlInput(this)">
+            <input type="hidden" class="wl-keyVisualDataUrl" value="${isDataUrl ? actions.escapeAttr(rawKeyVisual) : ''}">
+            <div style="display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
+              <input type="file" class="wl-keyVisualFile" accept="image/*" style="display:none;" onchange="handleWlKeyVisualFile(this)">
+              <button type="button" class="icon-btn wl-uploadKeyVisualBtn" onclick="triggerWlKeyVisualUpload(this)">📷 Upload Gambar</button>
+              <span class="field-hint" style="margin:0;">atau tempel URL gambar di atas</span>
+            </div>
+            <div class="wl-keyVisualUploadPreview" style="display:${isDataUrl ? 'flex' : 'none'}; align-items:center; gap:10px; margin-top:8px; padding:8px; border:1px solid #dde3ea; border-radius:6px; background:#f8fafc;">
+              <img class="wl-keyVisualThumb" src="${isDataUrl ? actions.escapeAttr(rawKeyVisual) : ''}" alt="Preview Key Visual" style="width:48px; height:48px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1;">
+              <span class="wl-keyVisualFileName" style="flex:1; font-size:12px; color:#334155; word-break:break-word;">${isDataUrl ? 'Gambar terunggah' : ''}</span>
+              <button type="button" class="icon-btn danger" onclick="clearWlKeyVisualUpload(this)">Hapus</button>
+            </div>
           </div>
         </div>
 
@@ -126,7 +231,7 @@ export class WhatsappController {
           <div class="field-header">
             <label>Campaign Wording</label>
             <span>
-              <span class="char-count wl-wordingCount">0/980</span>
+              <span class="char-count wl-wordingCount">0/${wordingLimit}</span>
               <span class="char-warning wl-wordingWarning">Melebihi batas</span>
             </span>
           </div>
@@ -136,9 +241,10 @@ export class WhatsappController {
         </div>
 
         <div class="field">
-          <label>Periode Campaign <span style="font-weight:400; color:#9ca3af;">(bisa lebih dari 1 tanggal)</span></label>
+          <label>Periode Campaign <span class="required sales-only-inline">*</span> <span style="font-weight:400; color:#9ca3af;">(bisa lebih dari 1 tanggal)</span></label>
           <div id="wl-dates-list-${id}"></div>
           <button type="button" class="icon-btn" onclick="addWlDateRow(${id})">+ Add Date</button>
+          <small class="field-hint sales-only-field wl-dateHint" style="display:block; margin-top:5px;"></small>
         </div>
 
         <div class="field-row">
@@ -247,7 +353,7 @@ export class WhatsappController {
     }));
     const campaignDates = Array.from(sec.querySelectorAll('.wl-date-input')).map(el => el.value.trim()).filter(Boolean);
     actions.addWlContentSection({
-      keyVisual: sec.querySelector('.wl-keyVisual').value,
+      keyVisual: actions.getWlSectionKeyVisual(sec),
       wording: sec.querySelector('.wl-wording').value,
       campaignDates: campaignDates,
       location: sec.querySelector('.wl-location').value,
@@ -397,7 +503,7 @@ export class WhatsappController {
     function waImage(url, label) {
       if (!url) return `<div class="wa-card-image-missing">No ${label}</div>`;
       const imgSrc = actions.toDirectImageUrl(url);
-      return `<img src="${actions.escapeAttr(imgSrc)}" alt="${actions.escapeAttr(label)}" onerror="this.outerHTML='<div class=&quot;wa-card-image-missing&quot;>Image not loaded (check Drive sharing)</div>'">`;
+      return `<img src="${actions.escapeAttr(imgSrc)}" alt="${actions.escapeAttr(label)}" onerror="handlePreviewImageError(this, 'wa-card-image-missing', 'Image not loaded (check Drive sharing)')">`;
     }
 
     function waButtons(buttons) {
@@ -483,29 +589,37 @@ export class WhatsappController {
   }
 
   generateCampaignWl() {
-    actions.syncPerformaxSharedInformation();
-    const brandName = document.getElementById('wlBrandName').value;
-    const mid = document.getElementById('wlMid').value;
+    const brandName = document.getElementById('wlBrandName').value.trim();
+    const mid = document.getElementById('wlMid').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
       return;
     }
 
+    if (state.userRole === 'sales') {
+      const brandCheck = actions.validateSalesSpreadsheetBrand('wl');
+      if (!brandCheck.valid) {
+        alert(brandCheck.message);
+        return;
+      }
+    }
+
     const wlType = window.wlType || 'LBA';
     const format = window.wlFormat || 'Reguler';
     const masking = document.getElementById('wlMasking').value;
 
-    // Profiling (Targeted only) — all fields optional, only stored if at least one is filled
+    // Profiling — all fields optional, only stored if at least one is filled
     let profiling = null;
-    if (wlType === 'Targeted') {
+    {
       const gender = document.getElementById('wlProfilingGender').value;
       const age = document.getElementById('wlProfilingAge').value;
       const arpu = document.getElementById('wlProfilingArpu').value;
       const os = document.getElementById('wlProfilingOs').value;
       const cardBrand = document.getElementById('wlProfilingCardBrand').value;
-      if (gender || age || arpu || os || cardBrand) {
-        profiling = { gender: gender, age: age, arpu: arpu, operating_system: os, card_brand: cardBrand };
+      const religion = document.getElementById('wlProfilingReligion').value;
+      if (gender || age || arpu || os || cardBrand || religion) {
+        profiling = { gender: gender, age: age, arpu: arpu, operating_system: os, card_brand: cardBrand, religion: religion };
       }
     }
 
@@ -517,14 +631,19 @@ export class WhatsappController {
       return;
     }
 
+    const isSales = state.userRole === 'sales';
     const contents = [];
     for (let i = 0; i < sectionEls.length; i++) {
       const sec = sectionEls[i];
       const label = 'Campaign Content ' + (i + 1);
 
       const wording = sec.querySelector('.wl-wording').value;
-      if (!wording) {
+      if (!wording.trim()) {
         alert('Please fill Campaign Wording in ' + label + '.');
+        return;
+      }
+      if (isSales && wording.length > 480) {
+        alert('Campaign Wording maksimal 480 karakter untuk mode Sales (' + label + ').');
         return;
       }
       const location = sec.querySelector('.wl-location').value;
@@ -532,14 +651,25 @@ export class WhatsappController {
       const blastTime = sec.querySelector('.wl-blastTime').value;
       const impression = sec.querySelector('.wl-impression').value;
 
-      const campaignDates = Array.from(sec.querySelectorAll('.wl-date-input')).map(el => el.value.trim()).filter(Boolean);
+      const dateInputs = Array.from(sec.querySelectorAll('.wl-date-input'));
+      const campaignDates = dateInputs.map(el => el.value.trim()).filter(Boolean);
       if (campaignDates.length === 0) {
         alert('Please fill at least one Campaign Date in ' + label + '.');
         return;
       }
+      if (isSales) {
+        for (const dateInput of dateInputs) {
+          const dateCheck = actions.validateSalesSingleDate(dateInput.value, `Tanggal campaign (${label})`, { showIncomplete: true });
+          if (!dateCheck.valid) {
+            actions.updateSalesSingleDateFeedback(dateInput, { showIncomplete: true });
+            alert(dateCheck.message);
+            return;
+          }
+        }
+      }
 
       if (format === 'Reguler') {
-        const keyVisual = sec.querySelector('.wl-keyVisual').value;
+        const keyVisual = actions.getWlSectionKeyVisual(sec);
         if (!keyVisual) {
           alert('Please fill Key Visual in ' + label + '.');
           return;
@@ -618,6 +748,7 @@ export class WhatsappController {
       wl_type: wlType,
       format: format,
       brand_name: brandName,
+      pt_name: document.getElementById('wlPtName').value.trim(),
       mid: mid,
       masking: masking,
       invoice_number: document.getElementById('wlInvoiceNumber').value,
@@ -632,6 +763,11 @@ export class WhatsappController {
       profiling: profiling
     }, contentData, { campaign_contents: contents });
 
+    if (state.userRole === 'sales') {
+      actions.onSalesBriefReady('wl', campaign);
+      return;
+    }
+
     actions.renderPreviewWl(campaign);
     window.wlCampaignData = campaign;
 
@@ -642,7 +778,7 @@ export class WhatsappController {
     function visualBlockWl(url, label) {
       if (!url) return `<div class="key-visual-missing">No ${label} provided</div>`;
       const imgSrc = actions.toDirectImageUrl(url);
-      return `<img src="${actions.escapeAttr(imgSrc)}" class="key-visual-img" alt="${actions.escapeAttr(label)}" onerror="this.outerHTML='<div class=&quot;key-visual-missing&quot;>⚠️ Image could not be loaded. If this is a Google Drive link, make sure the file is shared as &quot;Anyone with the link&quot;.</div>'">`;
+      return `<img src="${actions.escapeAttr(imgSrc)}" class="key-visual-img" alt="${actions.escapeAttr(label)}" onerror="handlePreviewImageError(this, 'key-visual-missing', '⚠️ Image could not be loaded. If this is a Google Drive link, make sure the file is shared as &quot;Anyone with the link&quot;.')">`;
     }
 
     const profilingRows = [];
@@ -653,6 +789,7 @@ export class WhatsappController {
       if (p.arpu) profilingRows.push(`<tr><td>ARPU</td><td>${actions.escapeHtml(p.arpu)}</td></tr>`);
       if (p.operating_system) profilingRows.push(`<tr><td>Operating System</td><td>${actions.escapeHtml(p.operating_system)}</td></tr>`);
       if (p.card_brand) profilingRows.push(`<tr><td>Card Brand</td><td>${actions.escapeHtml(p.card_brand)}</td></tr>`);
+      if (p.religion) profilingRows.push(`<tr><td>Agama</td><td>${actions.escapeHtml(p.religion)}</td></tr>`);
     }
 
     const buttonsRowsHtml = (buttons) => buttons.map((b, i) => {
@@ -737,6 +874,7 @@ export class WhatsappController {
         <div class="preview-section-title">Brand Information</div>
         <table class="preview-table">
           <tr><td>Brand Name</td><td>${actions.escapeHtml(campaign.brand_name)}</td></tr>
+          <tr><td>Nama PT</td><td>${actions.escapeHtml(campaign.pt_name) || '-'}</td></tr>
           <tr><td>MID</td><td>${actions.escapeHtml(campaign.mid)}</td></tr>
         </table>
       </div>
@@ -749,8 +887,8 @@ export class WhatsappController {
           <tr><td>Harga Per Impression</td><td>${actions.escapeHtml(campaign.price_impression) || '-'}</td></tr>
           <tr><td>Budget</td><td>${actions.escapeHtml(campaign.budget) || '-'}</td></tr>
           <tr><td>Jumlah Impression</td><td>${actions.escapeHtml(campaign.impression) || '-'}</td></tr>
-          <tr><td>Nomor UAT</td><td>${actions.escapeHtml(campaign.uat_number) || '-'}</td></tr>
-          <tr><td>Nomor Whitelist</td><td>${actions.escapeHtml(campaign.whitelist_number) || '-'}</td></tr>
+          <tr><td>Nomor UAT</td><td style="white-space:pre-line;">${actions.escapeHtml(campaign.uat_number) || '-'}</td></tr>
+          <tr><td>Nomor Whitelist</td><td style="white-space:pre-line;">${actions.escapeHtml(campaign.whitelist_number) || '-'}</td></tr>
         </table>
       </div>
 
@@ -764,7 +902,7 @@ export class WhatsappController {
 
       <div class="preview-section mockup-section">
         <div class="preview-section-title">Campaign Mockup — Customer Journey</div>
-        ${actions.buildPerformaxMockup('whatsapp-lba', campaign, actions.buildWlMockup(campaign))}
+        ${actions.buildWlMockup(campaign)}
       </div>
     `;
 
@@ -782,8 +920,8 @@ export class WhatsappController {
 
   resetFormWl() {
     document.getElementById('wlBrandName').value = '';
+    document.getElementById('wlPtName').value = '';
     document.getElementById('wlMid').value = '';
-    document.getElementById('wlBrandSearchInput').value = '';
     actions.clearSelectedBrandWl();
 
     document.getElementById('wlMasking').value = '';
@@ -807,6 +945,7 @@ export class WhatsappController {
     document.getElementById('wlProfilingArpu').value = '';
     document.getElementById('wlProfilingOs').value = '';
     document.getElementById('wlProfilingCardBrand').value = '';
+    document.getElementById('wlProfilingReligion').value = '';
 
     document.getElementById('wlContentList').innerHTML = '';
     state.wlContentSectionCount = 0;

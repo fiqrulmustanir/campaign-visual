@@ -1,4 +1,4 @@
-import { actions } from '../runtime.js';
+import { actions, state } from '../runtime.js';
 
 export class PerformaxController {
   updatePerformaxSelection() {
@@ -107,7 +107,74 @@ export class PerformaxController {
     actions.autoResizeFlexibleField(field);
   }
 
+  getWitaNow(now = new Date()) {
+    return actions.getWitaNow(now);
+  }
+
+  formatUtcDateParts(utcDate) {
+    return actions.formatUtcDateParts(utcDate);
+  }
+
+  parseCalendarDate(value) {
+    return actions.parseCalendarDate(value);
+  }
+
+  getPerformaxMinStartDate(now = new Date()) {
+    return actions.getSalesMinStartDate(now);
+  }
+
+  formatPerformaxDateInput(input) {
+    actions.formatSalesDateInput(input, 'performax');
+  }
+
+  validatePerformaxSalesDates(options = {}) {
+    return actions.validateSalesDateRange('performaxStartDate', 'performaxEndDate', options);
+  }
+
+  updatePerformaxDateFeedback(options = {}) {
+    actions.updateSalesDateRangeFeedback('performaxStartDate', 'performaxEndDate', 'performaxDateHint', options);
+  }
+
+  getPerformaxSmsBroadcastTime() {
+    const st = document.getElementById('performaxSmsBroadcastStart')?.value || '';
+    const en = document.getElementById('performaxSmsBroadcastEnd')?.value || '';
+    if (!st && !en) return '';
+    if (st && en) return `${st} - ${en} WITA`;
+    return `${st || en} WITA`;
+  }
+
+  setPerformaxSmsBroadcastTime(val) {
+    const stEl = document.getElementById('performaxSmsBroadcastStart');
+    const enEl = document.getElementById('performaxSmsBroadcastEnd');
+    if (!stEl || !enEl) return;
+    const pad = t => {
+      const m = String(t).match(/^(\d{1,2})[:.](\d{2})$/);
+      return m ? m[1].padStart(2, '0') + ':' + m[2] : '';
+    };
+    const times = (String(val || '').match(/\d{1,2}[:.]\d{2}/g) || []).map(pad).filter(Boolean);
+    stEl.value = times[0] || state.SMS_BROADCAST_DEFAULT_START;
+    enEl.value = times[1] || state.SMS_BROADCAST_DEFAULT_END;
+  }
+
+  syncPerformaxRoleUi(role = state.userRole) {
+    const isSales = role === 'sales';
+    const limit = isSales ? 130 : 160;
+    const wordingEl = document.getElementById('performaxSmsWording');
+    const limitHint = document.getElementById('performaxSmsWordingLimitHint');
+    if (wordingEl) {
+      wordingEl.dataset.limit = String(limit);
+      if (isSales) wordingEl.setAttribute('maxlength', '130');
+      else wordingEl.removeAttribute('maxlength');
+      actions.updatePerformaxCounter(wordingEl, 'performaxSmsWordingCount');
+    }
+    if (limitHint) {
+      limitHint.textContent = `(maks. ${limit} karakter)`;
+    }
+    actions.updatePerformaxDateFeedback();
+  }
+
   collectPerformaxCampaign() {
+    const isSales = state.userRole === 'sales';
     const selected = actions.getPerformaxSelectedCampaigns();
     const sharedKeyVisual = document.getElementById('performaxSharedKeyVisual').value.trim();
     const googleHeadlines = actions.collectPerformaxGoogleValues('headline');
@@ -116,6 +183,7 @@ export class PerformaxController {
     return {
       campaign_type: 'Kuponku Performax',
       brand_name: document.getElementById('performaxBrandName').value.trim(),
+      pt_name: document.getElementById('performaxPtName').value.trim(),
       brand_logo_url: window.smsSelectedLogoUrl || '',
       mid: document.getElementById('performaxMid').value.trim(),
       brand_masking: document.getElementById('performaxBrandMasking').value.trim(),
@@ -129,38 +197,39 @@ export class PerformaxController {
       sms: selected.includes('sms') ? {
         whitelist_numbers: document.getElementById('performaxSmsWhitelist').value.trim(),
         wording: document.getElementById('performaxSmsWording').value.trim(),
-        outlet: actions.getPerformaxOutletValue()
+        outlet: actions.getPerformaxOutletValue(),
+        broadcast_time: actions.getPerformaxSmsBroadcastTime(),
       } : null,
       meta_ads: selected.includes('meta-ads') ? {
         key_visual: sharedKeyVisual,
         caption: document.getElementById('performaxMetaCaption').value.trim(),
-        mockup_instagram_name: document.getElementById('performaxMetaMockupInstagramName').value.trim(),
-        mockup_key_visual: document.getElementById('performaxMetaMockupKeyVisual').value.trim(),
-        mockup_caption: document.getElementById('performaxMetaMockupCaption').value.trim()
+        mockup_instagram_name: isSales ? '' : document.getElementById('performaxMetaMockupInstagramName').value.trim(),
+        mockup_key_visual: isSales ? '' : document.getElementById('performaxMetaMockupKeyVisual').value.trim(),
+        mockup_caption: isSales ? '' : document.getElementById('performaxMetaMockupCaption').value.trim()
       } : null,
       tiktok_ads: selected.includes('tiktok-ads') ? {
-        key_visual: document.getElementById('performaxTiktokKeyVisual').value.trim(),
+        key_visual: isSales ? '' : document.getElementById('performaxTiktokKeyVisual').value.trim(),
         caption: document.getElementById('performaxTiktokCaption').value.trim(),
-        account_name: document.getElementById('performaxTiktokAccountName').value.trim(),
-        mockup_image: document.getElementById('performaxTiktokMockupImage').value.trim()
+        account_name: isSales ? '' : document.getElementById('performaxTiktokAccountName').value.trim(),
+        mockup_image: isSales ? '' : document.getElementById('performaxTiktokMockupImage').value.trim()
       } : null,
       google_ads: selected.includes('google-ads') ? {
         key_visual: sharedKeyVisual,
-        website_name: document.getElementById('performaxGoogleWebsiteName').value.trim(),
+        website_name: isSales ? '' : document.getElementById('performaxGoogleWebsiteName').value.trim(),
         headlines: googleHeadlines,
         long_headlines: googleLongHeadlines,
         long_headline: googleLongHeadlines[0] || '',
         descriptions: googleDescriptions
       } : null,
       openai_ads: selected.includes('openai-ads') ? {
-        key_visual: document.getElementById('performaxOpenaiKeyVisual').value.trim(),
+        key_visual: isSales ? '' : document.getElementById('performaxOpenaiKeyVisual').value.trim(),
         title: document.getElementById('performaxOpenaiTitle').value.trim(),
         description: document.getElementById('performaxOpenaiDescription').value.trim()
       } : null,
       customer_journey: {
-        key_visual: document.getElementById('performaxJourneyKeyVisual').value.trim(),
+        key_visual: isSales ? '' : document.getElementById('performaxJourneyKeyVisual').value.trim(),
         cta_url: actions.getPerformaxScheme() === 'Click' ? document.getElementById('performaxClickCtaUrl').value.trim() : '',
-        mockup_url: actions.getPerformaxScheme() === 'Click' ? document.getElementById('performaxClickMockupUrl').value.trim() : '',
+        mockup_url: (!isSales && actions.getPerformaxScheme() === 'Click') ? document.getElementById('performaxClickMockupUrl').value.trim() : '',
         terms: document.getElementById('performaxTerms').value.trim(),
         highlight_text: document.getElementById('performaxHighlight').value.trim()
       }
@@ -177,7 +246,7 @@ export class PerformaxController {
         const content = campaign.meta_ads;
         const instagramName = content.mockup_instagram_name || campaign.brand_name || 'yourbrand';
         const visual = content.mockup_key_visual
-          ? `<img src="${actions.escapeAttr(actions.toDirectImageUrl(content.mockup_key_visual))}" alt="Meta Ads Mockup Key Visual" onerror="this.outerHTML='<div class=&quot;ig-post-image-missing&quot;>Image not loaded (check Drive sharing)</div>'">`
+          ? `<img src="${actions.escapeAttr(actions.toDirectImageUrl(content.mockup_key_visual))}" alt="Meta Ads Mockup Key Visual" onerror="handlePreviewImageError(this, 'ig-post-image-missing', 'Image not loaded (check Drive sharing)')">`
           : '<div class="ig-post-image-missing">No key visual</div>';
         const initial = actions.escapeHtml((instagramName.replace('@', '')[0] || 'B').toUpperCase());
         body = `<div class="ig-header"><div class="ig-avatar">${initial}</div><div class="ig-header-text"><div class="ig-username">${actions.escapeHtml(instagramName)}</div><div class="ig-sponsored">Sponsored</div></div><div class="ig-menu-dots">${actions.igIconMenuDotsH('#1a1a1a')}</div></div><div class="ig-post-image-wrap">${visual}</div><div class="ig-cta-bar"><span>Learn More</span><span>›</span></div><div class="ig-actions-row"><span>${actions.igIconHeart('#1a1a1a')} 6,961</span><span>${actions.igIconComment('#1a1a1a')} 71</span><span>${actions.igIconShare('#1a1a1a')} 1,886</span><span class="ig-bookmark">${actions.igIconBookmark('#1a1a1a')}</span></div><div class="ig-caption"><strong>${actions.escapeHtml(instagramName)}</strong> ${actions.escapeHtml(content.mockup_caption) || 'Caption'} <span class="ig-more">... more</span></div><div class="ig-navbar"><span>${actions.igIconHome('#1a1a1a')}</span><span>${actions.igIconSearch('#1a1a1a')}</span><span>${actions.igIconAddSquare('#1a1a1a')}</span><span>${actions.igIconReels('#1a1a1a')}</span><span class="ig-profile-dot"></span></div>`;
@@ -245,7 +314,7 @@ export class PerformaxController {
       const pxcPin = '<svg viewBox="0 0 10 14" xmlns="http://www.w3.org/2000/svg"><path d="M5 0C2.2 0 0 2.2 0 4.9 0 8.6 5 14 5 14s5-5.4 5-9.1C10 2.2 7.8 0 5 0z" fill="#2f6fe4"/><circle cx="5" cy="4.9" r="1.9" fill="#fff"/></svg>';
       const pxcLanding = ctaLabel => `<div class="pxc-screen"><div class="pxc-logo">${landingLogo}</div><div class="pxc-card"><div class="pxc-visual${pxcVisual ? '' : ' empty'}">${pxcVisual}</div><div class="pxc-timer">${pxcTimer}</div><div class="pxc-divider"></div><div class="pxc-text">Ambil voucher <strong>${brand}</strong> sekarang!</div><div class="pxc-loc">${pxcPin}<span>Lokasi Penukaran</span></div><div class="pxc-btn">${ctaLabel}</div><div class="pxc-btn-row"><span class="pxc-btn-outline">BAGIKAN KUPON</span><span class="pxc-info">i</span></div><div class="pxc-tnc">Syarat dan Ketentuan Promo ›</div><div class="pxc-footer">Kuponku adalah mitra <strong>${brand}</strong><br>untuk penyebaran dan validasi kupon<div class="pxc-footer-small">Mau bisnis anda punya iklan seperti ini? <span>Click here</span></div></div></div></div>`;
       const pxcDest = campaign.customer_journey.mockup_url
-        ? `<img class="pxc-dest-img" src="${actions.escapeAttr(actions.toDirectImageUrl(campaign.customer_journey.mockup_url))}" alt="URL Mockup" onerror="this.outerHTML='<div style=&quot;padding:60px 10px;text-align:center;font-size:7px;color:#9ca3af;&quot;>Image not loaded (check Drive sharing)</div>'">`
+        ? `<img class="pxc-dest-img" src="${actions.escapeAttr(actions.toDirectImageUrl(campaign.customer_journey.mockup_url))}" alt="URL Mockup" onerror="handlePreviewImageError(this, 'lp-visual-missing', 'Image not loaded (check Drive sharing)')">`
         : '';
       const pxcLogin = phone(`<div class="pxc-login-screen"><div class="pxc-login-modal"><div class="pxc-login-title">Silakan login sebagai prosedur keamanan kupon anda</div><div class="pxc-login-sub">Kuponku adalah Mitra <strong>${brand}</strong><br>untuk penyebaran dan validasi kupon</div><div class="pxc-login-g">G</div><div class="pxc-login-btn">MASUK DENGAN GOOGLE</div><div class="pxc-login-note">Dengan melanjutkan, Anda menyetujui <u>Kebijakan Privasi</u> kami.</div></div></div>`, '2. Login Google');
       const pxcKeys = [1,2,3,4,5,6,7,8,9].map(n => `<div class="pxc-key">${n}</div>`).join('') + '<div class="pxc-key back"><svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z" fill="#fff"/><path d="M12.5 9.5l5 5m0-5l-5 5" stroke="#2dbfae" stroke-width="2" stroke-linecap="round"/></svg></div><div class="pxc-key">0</div><div class="pxc-key ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
@@ -272,21 +341,58 @@ export class PerformaxController {
   }
 
   generatePerformaxCampaign() {
+    const isSales = state.userRole === 'sales';
     const campaign = actions.collectPerformaxCampaign();
-    if (!campaign.brand_name || !campaign.mid) { alert('Lengkapi Brand Name dan MID.'); return; }
-    if (!campaign.payment_method || !campaign.campaign_period) { alert('Lengkapi Payment Method dan Campaign Period.'); return; }
+    if (isSales) {
+      if (!campaign.brand_name || !campaign.mid || !campaign.brand_masking) {
+        alert('Lengkapi semua isian Informasi brand (Nama brand, MID, dan Brand Masking).');
+        return;
+      }
+      const brandCheck = actions.validateSalesSpreadsheetBrand('performax');
+      if (!brandCheck.valid) {
+        alert(brandCheck.message);
+        return;
+      }
+      if (!campaign.payment_method) {
+        alert('Lengkapi Metode pembayaran.');
+        return;
+      }
+      const dateCheck = actions.validatePerformaxSalesDates({ showIncomplete: true });
+      if (!dateCheck.valid) {
+        actions.updatePerformaxDateFeedback({ showIncomplete: true });
+        alert(dateCheck.message);
+        return;
+      }
+    } else {
+      if (!campaign.brand_name || !campaign.mid) { alert('Lengkapi Brand Name dan MID.'); return; }
+      if (!campaign.payment_method || !campaign.campaign_period) { alert('Lengkapi Payment Method dan Campaign Period.'); return; }
+    }
     if (!campaign.selected_channels.length) { alert('Pilih minimal satu Type Campaign.'); return; }
     const labels = { sms:'SMS', 'meta-ads':'Meta Ads', 'tiktok-ads':'TikTok Ads', 'google-ads':'Google Ads', 'openai-ads':'OpenAI Ads' };
-    if (campaign.google_ads) {
+    if (isSales) {
+      if (campaign.sms) {
+        const st = document.getElementById('performaxSmsBroadcastStart')?.value || '';
+        const en = document.getElementById('performaxSmsBroadcastEnd')?.value || '';
+        if (!st || !en) { alert('Lengkapi Jam Tayang SMS.'); return; }
+        if (!campaign.sms.wording) { alert('Wording SMS wajib diisi.'); return; }
+        if (campaign.sms.wording.length > 130) { alert('Wording SMS maksimal 130 karakter untuk mode Sales.'); return; }
+      }
+      if (campaign.meta_ads && !campaign.meta_ads.caption) { alert('Caption Meta Ads wajib diisi.'); return; }
+      if (campaign.tiktok_ads && !campaign.tiktok_ads.caption) { alert('Caption TikTok Ads wajib diisi.'); return; }
+    } else if (campaign.google_ads) {
       if (campaign.google_ads.headlines.filter(Boolean).length < 3) { alert('Google Ads membutuhkan minimal 3 Headline.'); return; }
       if (campaign.google_ads.long_headlines.filter(Boolean).length < 1) { alert('Google Ads membutuhkan minimal 1 Long Headline.'); return; }
       if (campaign.google_ads.descriptions.filter(Boolean).length < 2) { alert('Google Ads membutuhkan minimal 2 Descriptions.'); return; }
+    }
+    if (isSales) {
+      actions.onSalesBriefReady('performax', campaign);
+      return;
     }
     const channelSections = campaign.selected_channels.map(key => {
       const data = key === 'sms' ? campaign.sms : key === 'meta-ads' ? campaign.meta_ads : key === 'tiktok-ads' ? campaign.tiktok_ads : key === 'google-ads' ? campaign.google_ads : campaign.openai_ads;
       let rows;
       if (key === 'sms') {
-        rows = `<tr><td>Whitelist Numbers</td><td style="white-space:pre-line;">${actions.escapeHtml(data.whitelist_numbers) || '-'}</td></tr><tr><td>Wording SMS</td><td>${actions.escapeHtml(data.wording) || '-'}${data.wording ? ` <span style="color:#6b7280;">(${data.wording.length} char)</span>` : ''}${data.wording && data.wording.length > 160 ? ' <span style="color:#dc2626; font-weight:600;">⚠️ OVER 160 CHARS</span>' : ''}</td></tr><tr><td>Outlet</td><td style="white-space:pre-line;">${actions.escapeHtml(data.outlet) || '-'}</td></tr>`;
+        rows = `<tr><td>Jam Tayang</td><td>${actions.escapeHtml(data.broadcast_time) || '-'}</td></tr><tr><td>Whitelist Numbers</td><td style="white-space:pre-line;">${actions.escapeHtml(data.whitelist_numbers) || '-'}</td></tr><tr><td>Wording SMS</td><td>${actions.escapeHtml(data.wording) || '-'}${data.wording ? ` <span style="color:#6b7280;">(${data.wording.length} char)</span>` : ''}${data.wording && data.wording.length > 160 ? ' <span style="color:#dc2626; font-weight:600;">⚠️ OVER 160 CHARS</span>' : ''}</td></tr><tr><td>Outlet</td><td style="white-space:pre-line;">${actions.escapeHtml(data.outlet) || '-'}</td></tr>`;
       } else if (key === 'google-ads') {
         rows = `<tr><td>Headlines</td><td>${data.headlines.map((value, index) => `${index + 1}. ${actions.escapeHtml(value)}`).join('<br>')}</td></tr><tr><td>Long Headlines</td><td>${data.long_headlines.map((value, index) => `${index + 1}. ${actions.escapeHtml(value)}`).join('<br>')}</td></tr><tr><td>Descriptions</td><td>${data.descriptions.map((value, index) => `${index + 1}. ${actions.escapeHtml(value)}`).join('<br>')}</td></tr>`;
       } else if (key === 'meta-ads') {
@@ -299,7 +405,7 @@ export class PerformaxController {
       return `<div class="preview-section"><div class="preview-section-title">${labels[key]}</div><table class="preview-table">${rows}</table></div>`;
     }).join('');
     document.getElementById('performaxPreview').innerHTML = `
-      <div class="preview-section"><div class="preview-section-title">Basic Information</div><table class="preview-table"><tr><td>Brand Name</td><td>${actions.escapeHtml(campaign.brand_name)}</td></tr><tr><td>MID</td><td>${actions.escapeHtml(campaign.mid)}</td></tr><tr><td>Brand Masking</td><td>${actions.escapeHtml(campaign.brand_masking) || '-'}</td></tr></table></div>
+      <div class="preview-section"><div class="preview-section-title">Basic Information</div><table class="preview-table"><tr><td>Brand Name</td><td>${actions.escapeHtml(campaign.brand_name)}</td></tr><tr><td>Nama PT</td><td>${actions.escapeHtml(campaign.pt_name) || '-'}</td></tr><tr><td>MID</td><td>${actions.escapeHtml(campaign.mid)}</td></tr><tr><td>Brand Masking</td><td>${actions.escapeHtml(campaign.brand_masking) || '-'}</td></tr></table></div>
       <div class="preview-section"><div class="preview-section-title">Campaign Details</div><table class="preview-table"><tr><td>Invoice Number</td><td>${actions.escapeHtml(campaign.invoice_number) || '-'}</td></tr><tr><td>Payment Method</td><td>${actions.escapeHtml(campaign.payment_method)}</td></tr><tr><td>Scheme</td><td>${actions.escapeHtml(campaign.scheme || 'Redeem')}</td></tr><tr><td>Campaign Period</td><td>${actions.escapeHtml(campaign.campaign_period)}</td></tr><tr><td>Price</td><td>${actions.escapeHtml(campaign.price) || '-'}</td></tr></table></div>
       <div class="preview-section"><div class="preview-section-title">Type Campaign</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${campaign.selected_channels.map(key => `<span class="performax-step">${labels[key]}</span>`).join('')}</div><table class="preview-table"><tr><td>Key Visual URL</td><td>${campaign.key_visual ? `<a class="preview-link" href="${actions.escapeAttr(campaign.key_visual)}" target="_blank">${actions.escapeHtml(campaign.key_visual)}</a>` : '-'}</td></tr></table></div>
       ${channelSections}
@@ -330,172 +436,15 @@ export class PerformaxController {
       const priceManualWrap = priceInput.closest('.manual-wrap');
       if (priceManualWrap) priceManualWrap.style.display = 'none';
     }
-    document.getElementById('performaxPreview').innerHTML = '<div class="preview-empty">Pilih type campaign dan isi form untuk melihat preview.</div>';
+    document.getElementById('performaxPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
     window.performaxCampaignData = null;
+    actions.setPerformaxSmsBroadcastTime('');
+    actions.syncPerformaxRoleUi(state.userRole);
     actions.updatePerformaxSelection();
-  }
-
-  updatePerformaxSharedSections(selected, formMap, labelMap) {
-    const sharedDetailIds = new Set([
-      'invoiceNumber', 'metaInvoiceNumber', 'lbaInvoiceNumber', 'wlInvoiceNumber',
-      'startDate', 'endDate', 'metaStartDate', 'metaEndDate',
-      'paymentMethod', 'metaPaymentMethod', 'brandMasking', 'metaBrandMasking', 'wlMasking'
-    ]);
-
-    Object.entries(formMap).forEach(([key, formId]) => {
-      const form = document.getElementById(formId);
-      if (!form) return;
-      const cards = Array.from(form.querySelectorAll('.form-col > .card'));
-      const basicCard = cards.find(card => card.querySelector('.card-title')?.textContent.trim() === 'Basic Information');
-      const detailsCard = cards.find(card => {
-        const title = card.querySelector('.card-title');
-        return title && (title.dataset.originalTitle === 'Campaign Details' || title.textContent.trim() === 'Campaign Details' || title.textContent.trim().endsWith('Details'));
-      });
-
-      if (basicCard) basicCard.style.display = '';
-      if (detailsCard) {
-        detailsCard.style.display = '';
-        const title = detailsCard.querySelector('.card-title');
-        if (title) {
-          if (!title.dataset.originalTitle) title.dataset.originalTitle = 'Campaign Details';
-          title.textContent = title.dataset.originalTitle;
-        }
-        detailsCard.querySelectorAll('[data-performax-shared-hidden="true"]').forEach(field => {
-          field.style.display = '';
-          delete field.dataset.performaxSharedHidden;
-        });
-      }
-    });
-
-    if (selected.length <= 1) return;
-    const primaryKey = selected[0];
-    selected.slice(1).forEach(key => {
-      const form = document.getElementById(formMap[key]);
-      if (!form) return;
-      const cards = Array.from(form.querySelectorAll('.form-col > .card'));
-      const basicCard = cards.find(card => card.querySelector('.card-title')?.textContent.trim() === 'Basic Information');
-      if (basicCard) basicCard.style.display = 'none';
-
-      const detailsCard = cards.find(card => card.querySelector('.card-title')?.dataset.originalTitle === 'Campaign Details' || card.querySelector('.card-title')?.textContent.trim() === 'Campaign Details');
-      if (!detailsCard) return;
-      detailsCard.querySelector('.card-title').textContent = `${labelMap[key]} Details`;
-      detailsCard.querySelectorAll('.field').forEach(field => {
-        if (Array.from(field.querySelectorAll('[id]')).some(el => sharedDetailIds.has(el.id))) {
-          field.style.display = 'none';
-          field.dataset.performaxSharedHidden = 'true';
-        }
-      });
-      const hasChannelFields = Array.from(detailsCard.querySelectorAll('.field')).some(field => field.dataset.performaxSharedHidden !== 'true');
-      if (!hasChannelFields) detailsCard.style.display = 'none';
-    });
-
-    actions.syncPerformaxSharedInformation(primaryKey);
-  }
-
-  syncPerformaxSharedInformation(primaryKey) {
-    if (!actions.isPerformaxMode() || actions.getPerformaxSelectedCampaigns().length <= 1) return;
-    const idsByChannel = {
-      'kuponku-sms': { brand:'brandName', mid:'mid', masking:'brandMasking', invoice:'invoiceNumber', start:'startDate', end:'endDate', payment:'paymentMethod' },
-      'kuponku-meta': { brand:'metaBrandName', mid:'metaMid', masking:'metaBrandMasking', invoice:'metaInvoiceNumber', start:'metaStartDate', end:'metaEndDate', payment:'metaPaymentMethod' },
-      'sms-lba': { brand:'lbaBrandName', mid:'lbaMid', invoice:'lbaInvoiceNumber' },
-      'whatsapp-lba': { brand:'wlBrandName', mid:'wlMid', masking:'wlMasking', invoice:'wlInvoiceNumber' }
-    };
-    const selected = actions.getPerformaxSelectedCampaigns();
-    const primary = primaryKey || selected[0];
-    ['brand','mid','masking','invoice','start','end','payment'].forEach(role => {
-      const preferredId = idsByChannel[primary] && idsByChannel[primary][role];
-      const candidates = [preferredId].concat(selected.map(key => idsByChannel[key] && idsByChannel[key][role])).filter(Boolean);
-      const source = candidates.map(id => document.getElementById(id)).find(el => el && el.value.trim());
-      if (!source) return;
-      selected.forEach(key => {
-        const targetId = idsByChannel[key] && idsByChannel[key][role];
-        const target = targetId && document.getElementById(targetId);
-        if (target && target !== source) target.value = source.value;
-      });
-    });
-  }
-
-  isPerformaxMode() {
-    const panel = document.getElementById('performax-panel');
-    return !!panel && panel.style.display !== 'none';
   }
 
   getPerformaxSelectedCampaigns() {
     const panel = document.getElementById('performax-panel');
     return panel ? Array.from(panel.querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value) : [];
-  }
-
-  buildPerformaxMockup(channelKey, campaign, channelMockupHtml) {
-    if (!actions.isPerformaxMode() || !actions.getPerformaxSelectedCampaigns().includes(channelKey)) return channelMockupHtml;
-
-    const parsePhones = html => {
-      const host = document.createElement('div');
-      host.innerHTML = html;
-      return Array.from(host.querySelectorAll('.phone')).map(phone => phone.outerHTML);
-    };
-    const channelPhones = parsePhones(channelMockupHtml);
-    const channelPhone = channelPhones[0] || '';
-
-    const firstContent = (campaign.campaign_contents && campaign.campaign_contents[0]) || {};
-    const sharedCampaign = {
-      brand_name: campaign.brand_name || 'Brand',
-      brand_masking: campaign.brand_masking || campaign.masking || firstContent.sender || campaign.brand_name || 'BRAND',
-      brand_logo_url: campaign.brand_logo_url || '',
-      campaign_contents: [{
-        wording_sms: firstContent.wording_sms || firstContent.wording || (campaign.whatsapp && campaign.whatsapp.campaign_wording) || '',
-        highlight_text: firstContent.highlight_text || (campaign.flow && campaign.flow.highlight_text) || 'Promo Spesial',
-        outlet: firstContent.outlet || '',
-        url_key_visual: firstContent.url_key_visual || (campaign.customer_journey && campaign.customer_journey.key_visual) || (campaign.flow && campaign.flow.campaign_image) || ''
-      }]
-    };
-    const sharedPhones = parsePhones(actions.buildSmsMockup(sharedCampaign)).slice(1);
-    const sharedCta = document.getElementById('performaxSharedCta');
-    const ctaNote = sharedCta && sharedCta.value.trim()
-      ? `<div class="mockup-hint" style="text-align:center;">Semua channel menggunakan CTA yang sama: ${actions.escapeHtml(sharedCta.value.trim())}</div>`
-      : '<div class="mockup-hint" style="text-align:center;">Semua channel menggunakan link CTA dan landing page yang sama.</div>';
-
-    return `
-      ${ctaNote}
-      <div class="performax-mockup-stage">
-        <div class="performax-mockup-label">Mockup channel yang digunakan</div>
-        <div class="performax-mockup-row">${channelPhone}</div>
-        <div class="performax-mockup-arrow">↓</div>
-        <div class="performax-mockup-row performax-journey-row">${sharedPhones.join('')}</div>
-      </div>`;
-  }
-
-  handlePerformaxTermsKeydown(textarea, event) {
-    if (event.key !== 'Enter' || event.shiftKey) return;
-    const value = textarea.value;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-    const nextBreak = value.indexOf('\n', end);
-    const lineEnd = nextBreak === -1 ? value.length : nextBreak;
-    const line = value.slice(lineStart, lineEnd);
-    const numberMatch = line.match(/^(\s*)(\d+)([.)]\s+)(.*)$/);
-    const bulletMatch = line.match(/^(\s*)([-•*])(\s+)(.*)$/);
-    if (!numberMatch && !bulletMatch) return;
-
-    event.preventDefault();
-    const currentPrefix = numberMatch
-      ? numberMatch[1] + numberMatch[2] + numberMatch[3]
-      : bulletMatch[1] + bulletMatch[2] + bulletMatch[3];
-    const currentText = numberMatch ? numberMatch[4] : bulletMatch[4];
-
-    if (!currentText.trim()) {
-      const withoutMarker = value.slice(0, lineStart) + value.slice(lineStart + currentPrefix.length);
-      textarea.value = withoutMarker;
-      textarea.setSelectionRange(lineStart, lineStart);
-    } else {
-      const nextPrefix = numberMatch
-        ? numberMatch[1] + (Number(numberMatch[2]) + 1) + numberMatch[3]
-        : currentPrefix;
-      const insert = '\n' + nextPrefix;
-      textarea.value = value.slice(0, start) + insert + value.slice(end);
-      const caret = start + insert.length;
-      textarea.setSelectionRange(caret, caret);
-    }
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }

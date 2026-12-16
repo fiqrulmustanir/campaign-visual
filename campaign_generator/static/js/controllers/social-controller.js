@@ -87,24 +87,26 @@ export class SocialController {
 
         <!-- Customer Journey (mockup-only — not shown as text in the PDF, see the
              "Campaign Mockup — Customer Journey" phone screenshot instead) -->
-        <div class="field">
-          <label>Customer Journey — Nama Instagram</label>
-          <input type="text" class="mc-instagramName" placeholder="e.g. kuponku.id" value="${actions.escapeAttr(data.instagramName)}">
-        </div>
-        <div class="field">
-          <label>Customer Journey — Key Visual (URL)</label>
-          <input type="url" class="mc-keyVisual" placeholder="https://example.com/image.jpg" value="${actions.escapeAttr(data.keyVisual)}">
-        </div>
-        <div class="field">
-          <div class="field-header">
-            <label>Customer Journey — Caption</label>
-            <span class="char-count mc-captionCount">${(data.caption || '').length}/100</span>
+        <div class="admin-only-field">
+          <div class="field">
+            <label>Customer Journey — Nama Instagram</label>
+            <input type="text" class="mc-instagramName" placeholder="e.g. kuponku.id" value="${actions.escapeAttr(data.instagramName)}">
           </div>
-          <textarea class="mc-caption" style="height:60px;" maxlength="100" placeholder="Short caption (max 100 characters)..." oninput="this.closest('.content-section').querySelector('.mc-captionCount').textContent = this.value.length + '/100'">${actions.escapeHtml(data.caption)}</textarea>
-        </div>
-        <div class="field">
-          <div class="mc-extraJourneyList">${(data.extraJourneys || []).map(actions.medsosExtraJourneyHTML).join('')}</div>
-          <button type="button" class="btn-add-inline" onclick="addMedsosExtraJourney(${id})">+ Add Customer Journey</button>
+          <div class="field">
+            <label>Customer Journey — Key Visual (URL)</label>
+            <input type="url" class="mc-keyVisual" placeholder="https://example.com/image.jpg" value="${actions.escapeAttr(data.keyVisual)}">
+          </div>
+          <div class="field">
+            <div class="field-header">
+              <label>Customer Journey — Caption</label>
+              <span class="char-count mc-captionCount">${(data.caption || '').length}/100</span>
+            </div>
+            <textarea class="mc-caption" style="height:60px;" maxlength="100" placeholder="Short caption (max 100 characters)..." oninput="this.closest('.content-section').querySelector('.mc-captionCount').textContent = this.value.length + '/100'">${actions.escapeHtml(data.caption)}</textarea>
+          </div>
+          <div class="field">
+            <div class="mc-extraJourneyList">${(data.extraJourneys || []).map(actions.medsosExtraJourneyHTML).join('')}</div>
+            <button type="button" class="btn-add-inline" onclick="addMedsosExtraJourney(${id})">+ Add Customer Journey</button>
+          </div>
         </div>
       </div>
     `;
@@ -250,7 +252,7 @@ export class SocialController {
     let imageHtml;
     if (c.key_visual) {
       const imgSrc = actions.toDirectImageUrl(c.key_visual);
-      imageHtml = `<img src="${actions.escapeAttr(imgSrc)}" alt="Post Image" onerror="this.outerHTML='<div class=&quot;ig-post-image-missing&quot;>Image not loaded (check Drive sharing)</div>'">`;
+      imageHtml = `<img src="${actions.escapeAttr(imgSrc)}" alt="Post Image" onerror="handlePreviewImageError(this, 'ig-post-image-missing', 'Image not loaded (check Drive sharing)')">`;
     } else {
       imageHtml = `<div class="ig-post-image-missing">No key visual</div>`;
     }
@@ -351,12 +353,32 @@ export class SocialController {
   }
 
   generateCampaignMedsos() {
-    const brandName = document.getElementById('medsosBrandName').value;
-    const mid = document.getElementById('medsosMid').value;
+    const isSales = state.userRole === 'sales';
+    const brandName = document.getElementById('medsosBrandName').value.trim();
+    const mid = document.getElementById('medsosMid').value.trim();
+    const linkFanpage = document.getElementById('medsosLinkFanpage').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
       return;
+    }
+
+    if (isSales) {
+      const brandCheck = actions.validateSalesSpreadsheetBrand('medsos');
+      if (!brandCheck.valid) {
+        alert(brandCheck.message);
+        return;
+      }
+      const dateCheck = actions.validateSalesDateRange('medsosStartDate', 'medsosEndDate', { showIncomplete: true });
+      if (!dateCheck.valid) {
+        actions.updateSalesDateRangeFeedback('medsosStartDate', 'medsosEndDate', 'medsosDateHint', { showIncomplete: true });
+        alert(dateCheck.message);
+        return;
+      }
+      if (!linkFanpage.trim()) {
+        alert('Link Fanpage wajib diisi.');
+        return;
+      }
     }
 
     const sectionEls = document.querySelectorAll('#medsosContentList .content-section');
@@ -388,10 +410,10 @@ export class SocialController {
         pretext: ctaType === 'WhatsApp' ? section.querySelector('.mc-pretext').value : '',
         extra_ctas: actions.collectMedsosExtraCtas(section),
         keyword: section.querySelector('.mc-keyword').value,
-        instagram_name: section.querySelector('.mc-instagramName').value,
-        key_visual: section.querySelector('.mc-keyVisual').value,
-        caption: section.querySelector('.mc-caption').value,
-        extra_journeys: actions.collectMedsosExtraJourneys(section)
+        instagram_name: isSales ? '' : section.querySelector('.mc-instagramName').value,
+        key_visual: isSales ? '' : section.querySelector('.mc-keyVisual').value,
+        caption: isSales ? '' : section.querySelector('.mc-caption').value,
+        extra_journeys: isSales ? [] : actions.collectMedsosExtraJourneys(section)
       });
     });
 
@@ -401,14 +423,20 @@ export class SocialController {
     const campaign = {
       campaign_type: 'Medsos',
       brand_name: brandName,
+      pt_name: document.getElementById('medsosPtName').value.trim(),
       mid: mid,
       invoice_number: document.getElementById('medsosInvoiceNumber').value,
       goal_campaign: document.getElementById('medsosGoal').value,
       campaign_period: actions.formatPeriod(startDate, endDate),
       placement: document.getElementById('medsosPlacement').value,
-      link_fanpage: document.getElementById('medsosLinkFanpage').value,
+      link_fanpage: linkFanpage,
       campaign_contents: contentSections
     };
+
+    if (state.userRole === 'sales') {
+      actions.onSalesBriefReady('medsos', campaign);
+      return;
+    }
 
     actions.renderPreviewMedsos(campaign);
     window.medsosCampaignData = campaign;
@@ -459,6 +487,7 @@ export class SocialController {
         <div class="preview-section-title">Brand Information</div>
         <table class="preview-table">
           <tr><td>Brand Name</td><td>${actions.escapeHtml(campaign.brand_name)}</td></tr>
+          <tr><td>Nama PT</td><td>${actions.escapeHtml(campaign.pt_name) || '-'}</td></tr>
           <tr><td>MID</td><td>${actions.escapeHtml(campaign.mid)}</td></tr>
         </table>
       </div>
@@ -499,8 +528,8 @@ export class SocialController {
 
   resetFormMedsos() {
     document.getElementById('medsosBrandName').value = '';
+    document.getElementById('medsosPtName').value = '';
     document.getElementById('medsosMid').value = '';
-    document.getElementById('medsosBrandSearchInput').value = '';
     actions.clearSelectedBrandMedsos();
 
     document.getElementById('medsosInvoiceNumber').value = '';
@@ -508,6 +537,7 @@ export class SocialController {
     actions.syncPresetFieldVisibility(document.getElementById('medsosGoal'));
     document.getElementById('medsosStartDate').value = '';
     document.getElementById('medsosEndDate').value = '';
+    actions.updateSalesDateRangeFeedback('medsosStartDate', 'medsosEndDate', 'medsosDateHint');
     document.getElementById('medsosPlacement').value = '';
     document.getElementById('medsosLinkFanpage').value = '';
 

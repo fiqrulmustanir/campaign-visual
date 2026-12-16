@@ -16,12 +16,20 @@ export class PdfAssets {
     "path": "../pdf/kuponku_logo.png",
     "mime": "image/png"
   },
-  "OUTFIT_REGULAR": {
-    "path": "../pdf/outfit_regular.ttf",
+  "ARIAL_REGULAR": {
+    "path": "../pdf/arial_regular.ttf",
     "mime": null
   },
-  "OUTFIT_BOLD": {
-    "path": "../pdf/outfit_bold.ttf",
+  "ARIAL_BOLD": {
+    "path": "../pdf/arial_bold.ttf",
+    "mime": null
+  },
+  "ARIAL_ITALIC": {
+    "path": "../pdf/arial_italic.ttf",
+    "mime": null
+  },
+  "ARIAL_BOLD_ITALIC": {
+    "path": "../pdf/arial_bolditalic.ttf",
     "mime": null
   },
   "NOTO_EMOJI_MONO": {

@@ -12,23 +12,23 @@
         <div class="card">
           <div class="card-title">Informasi brand</div>
           <div class="field">
-            <label>Cari brand <span class="required">*</span></label>
+            <label>Nama brand <span class="required">*</span></label>
             <div class="brand-search-wrap">
-              <input type="text" id="wlBrandSearchInput" placeholder="Type to search brand name..." autocomplete="off" oninput="handleBrandSearchWl()" onfocus="handleBrandSearchWl()">
+              <input type="text" id="wlBrandName" placeholder="Ketik untuk mencari nama brand..." autocomplete="off" oninput="handleBrandSearchWl()" onfocus="handleBrandSearchWl()">
               <div class="brand-search-results" id="wlBrandSearchResults"></div>
             </div>
             <div class="brand-selected-tag" id="wlBrandSelectedTag">
               <span id="wlBrandSelectedText"></span>
-              <button class="brand-clear-btn" onclick="clearSelectedBrandWl()">Clear</button>
+              <button type="button" class="brand-clear-btn" onclick="clearSelectedBrandWl()" aria-label="Hapus brand terpilih">×</button>
             </div>
           </div>
           <div class="field">
-            <label>Nama brand <span class="required">*</span></label>
-            <input type="text" id="wlBrandName" placeholder="Auto-filled from search, or type manually">
+            <label>Nama PT</label>
+            <input type="text" id="wlPtName" placeholder="Otomatis terisi dari brand, atau ketik manual">
           </div>
           <div class="field">
             <label>MID <span class="required">*</span></label>
-            <input type="text" id="wlMid" placeholder="Auto-filled">
+            <input type="text" id="wlMid" placeholder="Otomatis terisi, atau ketik manual">
           </div>
         </div>
 
@@ -70,12 +70,26 @@
 
           <div class="field-row">
             <div class="field">
-              <label>Nomor UAT</label>
-              <input type="text" id="wlUatNumber" placeholder="e.g. 08123456789">
+              <div class="field-header">
+                <label>Nomor UAT</label>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="icon-btn" onclick="applyListFormat(this, 'bullet')" title="Bullet list">• Bullet</button>
+                  <button type="button" class="icon-btn" onclick="applyListFormat(this, 'number')" title="Numbered list">1. Number</button>
+                </div>
+              </div>
+              <textarea id="wlUatNumber" style="height:68px;" placeholder="08123456789&#10;08987654321" onkeydown="handleListContinueKeydown(this, event)"></textarea>
+              <div class="field-hint">Satu nomor per baris (tekan Enter untuk menambah baris baru).</div>
             </div>
             <div class="field">
-              <label>Nomor Whitelist</label>
-              <input type="text" id="wlWhitelistNumber" placeholder="e.g. 08123456789">
+              <div class="field-header">
+                <label>Nomor Whitelist</label>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="icon-btn" onclick="applyListFormat(this, 'bullet')" title="Bullet list">• Bullet</button>
+                  <button type="button" class="icon-btn" onclick="applyListFormat(this, 'number')" title="Numbered list">1. Number</button>
+                </div>
+              </div>
+              <textarea id="wlWhitelistNumber" style="height:68px;" placeholder="08123456789&#10;08987654321" onkeydown="handleListContinueKeydown(this, event)"></textarea>
+              <div class="field-hint">Satu nomor per baris (tekan Enter untuk menambah baris baru).</div>
             </div>
           </div>
         </div>
@@ -84,12 +98,14 @@
         <div class="card">
           <div class="card-title">Tipe Campaign</div>
           <div class="field">
+            <label>Jenis Campaign</label>
             <div style="display:flex; gap:8px;">
               <button type="button" class="type-btn" id="btn-wl-type-LBA" onclick="selectWlType('LBA')" style="flex:1;">LBA</button>
               <button type="button" class="type-btn" id="btn-wl-type-Targeted" onclick="selectWlType('Targeted')" style="flex:1;">Targeted</button>
             </div>
           </div>
           <div class="field">
+            <label>Format Konten</label>
             <div style="display:flex; gap:8px;">
               <button type="button" class="type-btn" id="btn-wl-format-Reguler" onclick="selectWlFormat('Reguler')" style="flex:1;">Reguler</button>
               <button type="button" class="type-btn" id="btn-wl-format-Carrousel" onclick="selectWlFormat('Carrousel')" style="flex:1;">Carrousel</button>
@@ -97,8 +113,8 @@
           </div>
         </div>
 
-        <!-- Section 4: Profiling (Targeted only) -->
-        <div class="card" id="wlProfilingSection" style="display:none;">
+        <!-- Section 4: Profiling -->
+        <div class="card" id="wlProfilingSection">
           <div class="card-title">Profiling <span style="font-weight:400; color:#9ca3af; font-size:12px;">(kosongkan jika tidak perlu)</span></div>
           <div class="field-row">
             <div class="field">
@@ -125,9 +141,15 @@
               <input type="text" id="wlProfilingOs" placeholder="e.g. Android, iOS">
             </div>
           </div>
-          <div class="field">
-            <label>Card Brand</label>
-            <input type="text" id="wlProfilingCardBrand" placeholder="e.g. Visa, Mastercard">
+          <div class="field-row">
+            <div class="field">
+              <label>Card Brand</label>
+              <input type="text" id="wlProfilingCardBrand" placeholder="e.g. Visa, Mastercard">
+            </div>
+            <div class="field">
+              <label>Agama</label>
+              <input type="text" id="wlProfilingReligion" placeholder="e.g. Islam, Kristen, Hindu, Buddha">
+            </div>
           </div>
         </div>
 
@@ -138,8 +160,8 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="generateCampaignWl()">▶ Generate</button>
-          <button class="btn btn-secondary" onclick="resetFormWl()">⟲ Reset</button>
+          <button class="btn btn-primary" onclick="generateCampaignWl()">Buat preview</button>
+          <button class="btn btn-secondary" onclick="resetFormWl()">Reset form</button>
         </div>
       </div>
 
