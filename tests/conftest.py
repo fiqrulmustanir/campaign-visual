@@ -8,7 +8,12 @@ from campaign_generator import create_app
 
 @pytest.fixture
 def app():
-    return create_app({"TESTING": True, "AUTH_DISABLED": True})
+    return create_app({
+        "TESTING": True,
+        "AUTH_DISABLED": True,
+        "GOOGLE_SHEETS_URL": "",
+        "HISTORY_APPS_SCRIPT_URL": "",
+    })
 
 
 @pytest.fixture

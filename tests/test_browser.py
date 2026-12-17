@@ -815,12 +815,13 @@ def test_admin_submit_sales_and_pdf_only_history(page):
             "created_by_name": "Budi Sales",
         },
     ]
-    page.route("**/api/history*", lambda route: route.fulfill(
+    page.route("https://script.google.com/**", lambda route: route.fulfill(
         status=200,
         content_type="application/json",
         body=json.dumps({"success": True, "list": mock_items}),
+        headers={"Access-Control-Allow-Origin": "*"},
     ))
-    page.reload()
+    page.evaluate("() => connectHistory(true, 'https://script.google.com/macros/s/test/exec')")
     page.wait_for_function("() => document.getElementById('salesSubmissionsBadge').textContent === '2'")
 
     # Admin Submit Sales shows only briefs without PDF, with sender badge and yellowish unread highlight

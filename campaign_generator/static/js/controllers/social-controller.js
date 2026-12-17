@@ -345,9 +345,9 @@ export class SocialController {
 
     return `
       <div class="mockup-hint">Simulated customer journey — likes/comments/shares are illustrative. Each phone reflects its own Campaign Content section.</div>
+      ${anyClickable ? `<div class="mockup-instruction" style="max-width:100%; margin:0 0 8px;">Untuk melihat demo Campaign, silakan klik tombol CTA di tiap HP.</div>` : ''}
       <div class="mockup-scroll">
         ${phonesHtml}
-        ${anyClickable ? `<div class="mockup-instruction">Untuk melihat demo Campaign, silakan klik tombol CTA di tiap HP.</div>` : ''}
       </div>
     `;
   }

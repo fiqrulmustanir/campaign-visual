@@ -153,7 +153,7 @@ button { touch-action: manipulation; }
   .workspace-header { margin-bottom: 18px; padding-bottom: 16px; }
   .workspace-header-top { margin-bottom: 12px; }
   .workspace-header h1 { font-size: 24px; }
-  .workspace-content .card, .workspace-content .preview-panel { padding: 16px; }
+  .workspace-content .card, .workspace-content .preview-panel { padding: 14px 12px; }
   .workspace-content .field-row { grid-template-columns: 1fr; }
   .workspace-content input:not([type=checkbox]):not([type=radio]), .workspace-content select, .workspace-content textarea { font-size: 16px; min-width: 0; max-width: 100%; }
   .workspace-content .btn, .workspace-content .btn-connect, .workspace-content .btn-add-section { min-height: 44px; font-size: 14px; }
@@ -163,6 +163,8 @@ button { touch-action: manipulation; }
   .workspace-content .content-section-header { flex-wrap: wrap; gap: 8px; }
   .workspace-content .preview-table td { overflow-wrap: anywhere; word-break: break-word; }
   .workspace-content .preview-empty { min-height: 180px; }
+  .workspace-content .mockup-scroll { align-items: flex-start; -webkit-overflow-scrolling: touch; }
+  .workspace-content .mockup-instruction { max-width: 170px; font-size: 12px; }
   .sales-result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sales-result-actions { grid-template-columns: 1fr; }
 }

@@ -102,10 +102,12 @@
   /* Five shared journey screens remain in one row. Each frame keeps its natural
      150px layout width before the same .9 zoom applies to its wrapper and frame. */
   .performax-journey-row {
-    display:flex; flex-wrap:nowrap; justify-content:center; align-items:flex-start;
-    gap:6px; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:2px 0 10px;
+    display:flex; flex-wrap:nowrap; justify-content:safe center; align-items:flex-start;
+    gap:6px; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:2px 2px 10px;
+    scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;
   }
-  .performax-journey-row .phone { flex:0 0 150px; width:150px; min-width:150px; }
+  .performax-journey-row .phone { flex:0 0 150px; width:150px; min-width:150px; scroll-snap-align:start; }
+  @media (max-width:900px) { .performax-journey-row { justify-content:flex-start; } }
   .performax-journey-row .phone-caption { font-size:9px; line-height:1.2; min-height:22px; }
   .performax-journey-row .lp-headline,
   .performax-journey-row .performax-google-title,
@@ -209,7 +211,7 @@
   .pxc-timer { display:flex; justify-content:center; gap:2px; padding:5px 5px 0; }
   .pxc-timer-box { flex:1; background:#fbd5d5; border-radius:2px; padding:2px 0 2px; text-align:center; }
   .pxc-timer-num { font-size:8px; font-weight:800; color:#c81e1e; line-height:1; }
-  .pxc-timer-lbl { font-size:3.4px; color:#d77; margin-top:1px; line-height:1; }
+  .pxc-timer-lbl { font-size:3.1px; letter-spacing:-.1px; color:#d77; margin-top:1px; line-height:1; }
   .pxc-divider { position:relative; margin:5px 0 4px; border-top:1px dashed #cfcfcf; }
   .pxc-divider::before, .pxc-divider::after { content:''; position:absolute; top:-4px; width:8px; height:8px; border-radius:50%; background:#ebebeb; }
   .pxc-divider::before { left:-4px; } .pxc-divider::after { right:-4px; }
@@ -850,7 +852,7 @@
   }
 
   /* Meta Ads mockup: Instagram-style post */
-  .ig-header { display:flex; align-items:center; gap:8px; padding:8px 10px; flex-shrink:0; }
+  .ig-header { display:flex; align-items:center; gap:7px; padding:13px 8px 6px; flex-shrink:0; }
   .ig-avatar {
     width: 26px; height: 26px; border-radius: 50%; background: #e5e7eb;
     overflow: hidden; flex-shrink: 0; display: flex; align-items: center;
@@ -869,15 +871,15 @@
     background: #00343f; color: #fff; font-size: 10px; font-weight: 700;
     padding: 7px 10px; flex-shrink: 0;
   }
-  .ig-actions-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px 2px; font-size: 9px; color: #1a1a1a; flex-shrink: 0; }
-  .ig-actions-row span { display: inline-flex; align-items: center; gap: 3px; }
+  .ig-actions-row { display: flex; align-items: center; gap: 5px; padding: 5px 8px 2px; font-size: 8.5px; color: #1a1a1a; flex-shrink: 0; }
+  .ig-actions-row span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
   .ig-actions-row .ig-bookmark { margin-left: auto; }
   .ig-menu-dots, .ig-navbar span { display: inline-flex; align-items: center; }
-  .ig-caption { font-size: 9px; color: #1a1a1a; padding: 2px 10px 6px; line-height: 1.4; flex-shrink: 0; }
+  .ig-caption { font-size: 9px; color: #1a1a1a; padding: 2px 8px 6px; line-height: 1.4; flex-shrink: 0; }
   .ig-caption .ig-more { color: #8e8e8e; }
   .ig-navbar {
     display: flex; align-items: center; justify-content: space-around;
-    padding: 8px 6px; border-top: 1px solid #f0f0f0; font-size: 13px;
+    padding: 6px; border-top: 1px solid #f0f0f0; font-size: 12px;
     color: #1a1a1a; margin-top: auto; flex-shrink: 0;
   }
   .ig-profile-dot { width: 16px; height: 16px; border-radius: 50%; background: #d1d5db; }

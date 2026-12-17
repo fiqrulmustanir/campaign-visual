@@ -1167,17 +1167,15 @@ export class PdfController {
     const leftBlockH = brandLines.length * brandLineH + metaGap + tagLines.length * tagLineH;
     const bandH = Math.max(leftBlockH, logoInfo ? logoInfo.lh : 0) + brandPadY * 2;
 
-    // Clean summary card with subtle tint, rounded border, and inset Kuponku-blue accent pill
+    // Clean summary card with subtle tint and rounded border
     pdf.setFillColor(248, 250, 252);
     pdf.setDrawColor(BOX_BORDER[0], BOX_BORDER[1], BOX_BORDER[2]);
     pdf.setLineWidth(0.35);
     pdf.roundedRect(M, brandBlockTop, CW, bandH, BOX_RADIUS, BOX_RADIUS, "FD");
-    pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-    pdf.roundedRect(M + 2.2, brandBlockTop + 3, 1.1, Math.max(2, bandH - 6), 0.55, 0.55, "F");
 
     // Left text block (vertically centered inside card)
     const textStartY = brandBlockTop + (bandH - leftBlockH) / 2;
-    const textX = M + brandPadX + 1;
+    const textX = M + brandPadX;
     pdf.setFont(pdfFont, "bold");
     pdf.setFontSize(15);
     pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
