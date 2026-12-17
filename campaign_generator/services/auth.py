@@ -29,10 +29,9 @@ class AuthService:
     def _load_accounts(self, config):
         accounts = {}
 
-        admin_spec = (config.get("ADMIN_ACCOUNT") or "").strip()
+        admin_spec = (config.get("ADMIN_ACCOUNTS") or config.get("ADMIN_ACCOUNT") or "").strip()
         if admin_spec:
-            acct = self._parse_entry(admin_spec, role="admin")
-            if acct:
+            for acct in self._parse_account_list(admin_spec, role="admin"):
                 accounts[acct.username.lower()] = acct
         else:
             admin_user = (config.get("ADMIN_USERNAME") or "").strip()
@@ -47,12 +46,12 @@ class AuthService:
 
         sales_raw = (config.get("SALES_ACCOUNTS") or "").strip()
         if sales_raw:
-            for acct in self._parse_sales_list(sales_raw):
+            for acct in self._parse_account_list(sales_raw, role="sales"):
                 accounts[acct.username.lower()] = acct
 
         return accounts
 
-    def _parse_sales_list(self, raw):
+    def _parse_account_list(self, raw, role):
         if raw.startswith("["):
             try:
                 items = json.loads(raw)
@@ -67,7 +66,7 @@ class AuthService:
                             UserAccount(
                                 username=u,
                                 password=p,
-                                role="sales",
+                                role=role,
                                 name=str(item.get("name") or u).strip(),
                             )
                         )
@@ -80,7 +79,7 @@ class AuthService:
             chunk = chunk.strip()
             if not chunk:
                 continue
-            acct = self._parse_entry(chunk, role="sales")
+            acct = self._parse_entry(chunk, role=role)
             if acct:
                 parsed.append(acct)
         return parsed

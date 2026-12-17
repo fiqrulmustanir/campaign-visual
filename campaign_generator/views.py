@@ -3,6 +3,7 @@
 from flask import Blueprint, Response, current_app, jsonify, redirect, render_template, request, session, url_for
 from flask.views import MethodView
 
+from .config import read_dotenv
 from .services.auth import AuthService
 from .services.brands import BrandCsvParser, EmailCCParser
 from .services.campaigns import CampaignExportService
@@ -52,7 +53,10 @@ class LoginView(MethodView):
         username = (data or {}).get("username", "")
         password = (data or {}).get("password", "")
 
-        account = AuthService(current_app.config).authenticate(username, password)
+        auth_config = dict(current_app.config)
+        if not auth_config.get("TESTING"):
+            auth_config.update(read_dotenv())
+        account = AuthService(auth_config).authenticate(username, password)
         if not account:
             msg = "Username atau password salah."
             if is_json:

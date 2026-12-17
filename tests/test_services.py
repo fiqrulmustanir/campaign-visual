@@ -151,10 +151,11 @@ def test_auth_service_and_sales_history_isolation(monkeypatch):
     from campaign_generator.services.history_proxy import HistoryProxyService
 
     auth = AuthService({
-        "ADMIN_ACCOUNT": "admin:secret1:Super Admin",
+        "ADMIN_ACCOUNT": "admin:secret1:Super Admin,admin2:secret2:Admin Dua",
         "SALES_ACCOUNTS": "budi:pass1:Budi,siti:pass2:Siti",
     })
     assert auth.authenticate("admin", "secret1").role == "admin"
+    assert auth.authenticate("admin2", "secret2").name == "Admin Dua"
     assert auth.authenticate("budi", "pass1").name == "Budi"
     assert auth.authenticate("budi", "wrong") is None
 
