@@ -59,22 +59,24 @@ def test_tabs_and_dynamic_content(page):
 
 CASES = [
     ("kuponku-sms", "sms", "generateCampaign", "campaignData", "downloadJSON", {
-        "#brandName": "Contoh", "#mid": "001", "#brandMasking": "CONTOH",
+        "#brandName": "Contoh", "#mid": "001", "#brandMasking": "CONTOH", "#price": "Rp. 5.000/redeem",
         ".cc-wordingSms": "Promo hari ini", ".cc-syaratKetentuan": "Berlaku hari ini", ".cc-outlet": "Semua outlet",
     }),
     ("sms-lba", "lba", "generateCampaignLba", "lbaCampaignData", "downloadJSONLba", {
-        "#lbaBrandName": "Contoh", "#lbaMid": "001", ".lc-sender": "CONTOH", ".lc-wording": "Promo hari ini",
+        "#lbaBrandName": "Contoh", "#lbaMid": "001", "#lbaInvoiceNumber": "INV-001", "#lbaPriceImpression": "Rp 150",
+        ".lc-sender": "CONTOH", ".lc-wording": "Promo hari ini",
     }),
     ("medsos", "medsos", "generateCampaignMedsos", "medsosCampaignData", "downloadJSONMedsos", {
-        "#medsosBrandName": "Contoh", "#medsosMid": "001", ".mc-linkContent": "https://example.com/promo",
+        "#medsosBrandName": "Contoh", "#medsosMid": "001", "#medsosInvoiceNumber": "INV-002",
+        ".mc-linkContent": "https://example.com/promo", ".mc-budget": "Rp 5.000.000",
     }),
     ("whatsapp-lba", "wl", "generateCampaignWl", "wlCampaignData", "downloadJSONWl", {
-        "#wlBrandName": "Contoh", "#wlMid": "001", ".wl-wording": "Promo hari ini",
-        ".wl-date-input": "07/12/2026", ".wl-keyVisual": "/static/pdf/kuponku_logo.png",
+        "#wlBrandName": "Contoh", "#wlMid": "001", "#wlInvoiceNumber": "INV-003", "#wlPriceImpression": "Rp 200",
+        ".wl-wording": "Promo hari ini", ".wl-date-input": "07/12/2026", ".wl-keyVisual": "/static/pdf/kuponku_logo.png",
     }),
     ("performax", "performax", "generatePerformaxCampaign", "performaxCampaignData", None, {
         "#performaxBrandName": "Contoh", "#performaxMid": "001", "#performaxStartDate": "07/12/2026",
-        "#performaxEndDate": "10/12/2026", "#performaxSmsWording": "Promo hari ini",
+        "#performaxEndDate": "10/12/2026", "#performaxPrice": "Rp. 5.000/redeem", "#performaxSmsWording": "Promo hari ini",
     }),
 ]
 
@@ -343,6 +345,7 @@ def test_performax_sales_specific_rules_do_not_affect_admin(page):
         "#performaxMid": "101",
         "#performaxStartDate": "07/12/2026",
         "#performaxEndDate": "10/12/2026",
+        "#performaxPrice": "Rp. 5.000/redeem",
     })
     page.locator("#performaxPaymentMethod").select_option(index=1)
     page.locator('button[onclick="generatePerformaxCampaign()"]').click()
@@ -498,6 +501,7 @@ def test_kuponku_sms_key_visual_upload_and_sales_rules(page):
         "#brandName": "Contoh",
         "#mid": "001",
         "#brandMasking": "CONTOH",
+        "#price": "Rp. 5.000/redeem",
         ".cc-wordingSms": "x" * 145,
         ".cc-outlet": "All Store",
     })
@@ -603,6 +607,8 @@ def test_whatsapp_and_all_platforms_sales_date_rules(page):
     set_fields(page, {
         "#wlBrandName": "ContohWA",
         "#wlMid": "202",
+        "#wlInvoiceNumber": "INV-WA-1",
+        "#wlPriceImpression": "Rp 200",
         "#wlProfilingReligion": "Islam",
         "#wl-content-section-1 .wl-wording": "w" * 520,
         "#wl-content-section-1 .wl-date-input": "07/12/2026",
@@ -644,7 +650,7 @@ def test_whatsapp_and_all_platforms_sales_date_rules(page):
     page.locator("#btn-kuponku-sms").click()
     page.locator("#smsServiceLandingPage").click()
     set_fields(page, {
-        "#brandName": "Contoh", "#mid": "001", "#brandMasking": "CONTOH",
+        "#brandName": "Contoh", "#mid": "001", "#brandMasking": "CONTOH", "#price": "Rp. 5.000/redeem",
         ".cc-wordingSms": "Promo", ".cc-outlet": "All Store",
         "#startDate": dates["end"], "#endDate": dates["start"],
     })
@@ -654,8 +660,8 @@ def test_whatsapp_and_all_platforms_sales_date_rules(page):
 
     page.locator("#btn-medsos").click()
     set_fields(page, {
-        "#medsosBrandName": "Contoh", "#medsosMid": "001",
-        ".mc-linkContent": "https://example.com/promo",
+        "#medsosBrandName": "Contoh", "#medsosMid": "001", "#medsosInvoiceNumber": "INV-MED-1",
+        ".mc-linkContent": "https://example.com/promo", ".mc-budget": "Rp 5.000.000",
         "#medsosStartDate": "31/02/2026", "#medsosEndDate": dates["end"],
         "#medsosLinkFanpage": "https://facebook.com/contoh",
     })
@@ -682,7 +688,7 @@ def test_whatsapp_and_all_platforms_sales_date_rules(page):
     assert not page.locator("#lba-content-section-1 .lc-wordingCount").is_visible()
     assert page.locator("#lba-content-section-1 .lc-wording").get_attribute("maxlength") is None
     set_fields(page, {
-        "#lbaBrandName": "Brand Ngasal", "#lbaMid": "999",
+        "#lbaBrandName": "Brand Ngasal", "#lbaMid": "999", "#lbaInvoiceNumber": "INV-LBA-1", "#lbaPriceImpression": "Rp 150",
         ".lc-sender": "CONTOH", ".lc-wording": "x" * 620,
         ".lc-location": "Jakarta", ".lc-deliveryDate": dates["start"],
     })
@@ -736,6 +742,7 @@ def test_kuponku_sms_oauth_mockup_and_pdf_image_proxy(page):
         "#brandName": "Contoh",
         "#mid": "001",
         "#brandMasking": "CONTOH",
+        "#price": "Rp. 5.000/redeem",
         ".cc-urlKeyVisual": "https://cdn.example.com/key-visual.png",
         ".cc-wordingSms": "Promo spesial hari ini",
         ".cc-syaratKetentuan": f"Berlaku di semua outlet, info lengkap di {long_url}",
@@ -874,4 +881,86 @@ def test_tab_persists_across_reload(page):
     page.wait_for_function("() => document.getElementById('btn-kuponku-sms')?.classList.contains('active')")
     assert "active" in (page.locator("#btn-kuponku-sms").get_attribute("class") or "")
     assert "active" not in (page.locator("#btn-performax").get_attribute("class") or "")
+    assert not page.errors, page.errors
+
+
+def test_required_price_and_invoice_across_roles(page):
+    connect_test_brands(page)
+    # Performax includes Rp. 5.000/redeem option
+    page.locator("#btn-performax").click()
+    options = page.locator("#performaxPricePreset option").all_inner_texts()
+    assert "Rp. 5.000/redeem" in options
+
+    min_dates = page.evaluate("""() => {
+        const start = getSalesMinStartDate();
+        const end = new Date(start.utcMs + 3 * 86400000);
+        const fmt = d => `${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`;
+        return { start: start.formatted, end: fmt(end) };
+    }""")
+
+    for role in ("admin", "sales"):
+        page.locator(f"#roleBtn-{role}").click()
+
+        # 1. Performax requires Harga
+        page.locator("#btn-performax").click()
+        set_fields(page, {
+            "#performaxBrandName": "Contoh", "#performaxMid": "001", "#performaxBrandMasking": "CONTOH",
+            "#performaxStartDate": min_dates["start"], "#performaxEndDate": min_dates["end"],
+            "#performaxPrice": "",
+        })
+        page.locator("#performaxPaymentMethod").select_option(index=1)
+        page.locator("#performax-panel input[type=checkbox][value=sms]").check()
+        page.locator('button[onclick="generatePerformaxCampaign()"]').click()
+        assert any("Harga" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+
+        # 2. Kuponku SMS requires Harga
+        page.locator("#btn-kuponku-sms").click()
+        page.locator("#smsServiceLandingPage").click()
+        set_fields(page, {
+            "#brandName": "Contoh", "#mid": "001", "#brandMasking": "CONTOH", "#price": "",
+            "#startDate": min_dates["start"], "#endDate": min_dates["end"],
+        })
+        page.locator('button[onclick="generateCampaign()"]').click()
+        assert any("Harga" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+
+        # 3. SMS LBA/TGT requires Nomor Invoice & Harga Impression
+        page.locator("#btn-sms-lba").click()
+        set_fields(page, {"#lbaBrandName": "Contoh", "#lbaMid": "001", "#lbaInvoiceNumber": "", "#lbaPriceImpression": "Rp 150"})
+        page.locator('button[onclick="generateCampaignLba()"]').click()
+        assert any("Invoice" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+        set_fields(page, {"#lbaInvoiceNumber": "INV-1", "#lbaPriceImpression": ""})
+        page.locator('button[onclick="generateCampaignLba()"]').click()
+        assert any("Harga Impression" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+
+        # 4. WhatsApp LBA/TGT requires Nomor Invoice & Harga Per Impression
+        page.locator("#btn-whatsapp-lba").click()
+        set_fields(page, {"#wlBrandName": "Contoh", "#wlMid": "001", "#wlInvoiceNumber": "", "#wlPriceImpression": "Rp 200"})
+        page.locator('button[onclick="generateCampaignWl()"]').click()
+        assert any("Invoice" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+        set_fields(page, {"#wlInvoiceNumber": "INV-2", "#wlPriceImpression": ""})
+        page.locator('button[onclick="generateCampaignWl()"]').click()
+        assert any("Harga Per Impression" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+
+        # 5. Medsos requires Nomor Invoice & Budget
+        page.locator("#btn-medsos").click()
+        set_fields(page, {
+            "#medsosBrandName": "Contoh", "#medsosMid": "001", "#medsosInvoiceNumber": "",
+            "#medsosStartDate": min_dates["start"], "#medsosEndDate": min_dates["end"],
+            "#medsosLinkFanpage": "https://facebook.com/contoh",
+            ".mc-linkContent": "https://example.com/promo", ".mc-budget": "Rp 5.000.000",
+        })
+        page.locator('button[onclick="generateCampaignMedsos()"]').click()
+        assert any("Invoice" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+        set_fields(page, {"#medsosInvoiceNumber": "INV-3", ".mc-budget": ""})
+        page.locator('button[onclick="generateCampaignMedsos()"]').click()
+        assert any("Budget" in d for d in page.dialogs), (role, page.dialogs)
+        page.dialogs.clear()
+
     assert not page.errors, page.errors

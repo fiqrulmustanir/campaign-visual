@@ -367,6 +367,7 @@ export class PerformaxController {
       if (!campaign.brand_name || !campaign.mid) { alert('Lengkapi Brand Name dan MID.'); return; }
       if (!campaign.payment_method || !campaign.campaign_period) { alert('Lengkapi Payment Method dan Campaign Period.'); return; }
     }
+    if (!campaign.price) { alert('Harga wajib diisi.'); return; }
     if (!campaign.selected_channels.length) { alert('Pilih minimal satu Type Campaign.'); return; }
     const labels = { sms:'SMS', 'meta-ads':'Meta Ads', 'tiktok-ads':'TikTok Ads', 'google-ads':'Google Ads', 'openai-ads':'OpenAI Ads' };
     if (isSales) {

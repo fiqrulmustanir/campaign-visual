@@ -279,6 +279,12 @@ export class SmsController {
       return;
     }
 
+    const price = document.getElementById('price').value.trim();
+    if (!price) {
+      alert('Harga wajib diisi.');
+      return;
+    }
+
     if (isSales) {
       const brandCheck = actions.validateSalesSpreadsheetBrand('sms');
       if (!brandCheck.valid) {

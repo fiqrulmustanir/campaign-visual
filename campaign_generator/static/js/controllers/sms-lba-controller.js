@@ -267,9 +267,19 @@ export class SmsLbaController {
   generateCampaignLba() {
     const brandName = document.getElementById('lbaBrandName').value.trim();
     const mid = document.getElementById('lbaMid').value.trim();
+    const invoiceNumber = document.getElementById('lbaInvoiceNumber').value.trim();
+    const priceImpression = document.getElementById('lbaPriceImpression').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
+      return;
+    }
+    if (!invoiceNumber) {
+      alert('Nomor Invoice wajib diisi.');
+      return;
+    }
+    if (!priceImpression) {
+      alert('Harga Impression wajib diisi.');
       return;
     }
 

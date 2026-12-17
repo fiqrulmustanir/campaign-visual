@@ -591,9 +591,19 @@ export class WhatsappController {
   generateCampaignWl() {
     const brandName = document.getElementById('wlBrandName').value.trim();
     const mid = document.getElementById('wlMid').value.trim();
+    const invoiceNumber = document.getElementById('wlInvoiceNumber').value.trim();
+    const priceImpression = document.getElementById('wlPriceImpression').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
+      return;
+    }
+    if (!invoiceNumber) {
+      alert('Nomor Invoice wajib diisi.');
+      return;
+    }
+    if (!priceImpression) {
+      alert('Harga Per Impression wajib diisi.');
       return;
     }
 

@@ -23,7 +23,7 @@ export class SocialController {
 
         <div class="field-row">
           <div class="field">
-            <label>Budget</label>
+            <label>Budget <span class="required">*</span></label>
             <input type="text" class="mc-budget" placeholder="e.g. Rp 5.000.000" oninput="formatRupiahInput(this)" value="${actions.escapeAttr(data.budget)}">
           </div>
           <div class="field">
@@ -356,10 +356,15 @@ export class SocialController {
     const isSales = state.userRole === 'sales';
     const brandName = document.getElementById('medsosBrandName').value.trim();
     const mid = document.getElementById('medsosMid').value.trim();
+    const invoiceNumber = document.getElementById('medsosInvoiceNumber').value.trim();
     const linkFanpage = document.getElementById('medsosLinkFanpage').value.trim();
 
     if (!brandName || !mid) {
       alert('Please fill all required Basic Information fields (Brand Name, MID).');
+      return;
+    }
+    if (!invoiceNumber) {
+      alert('Nomor Invoice wajib diisi.');
       return;
     }
 
@@ -388,8 +393,9 @@ export class SocialController {
     }
     for (const section of sectionEls) {
       const linkContent = actions.collectMedsosLinks(section);
-      if (!linkContent.trim()) {
-        alert('Please fill all required fields in each Campaign Content section (Link Content).');
+      const budget = section.querySelector('.mc-budget').value.trim();
+      if (!linkContent.trim() || !budget) {
+        alert('Please fill all required fields in each Campaign Content section (Link Content, Budget).');
         return;
       }
     }
