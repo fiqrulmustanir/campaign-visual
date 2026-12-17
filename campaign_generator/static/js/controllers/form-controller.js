@@ -9,6 +9,8 @@ const RANGE_DATE_CONFIGS = {
 export class FormController {
   selectCampaignType(type) {
     document.querySelectorAll('.workspace-nav .type-btn').forEach(btn => btn.classList.remove('active'));
+    const submitSalesBtn = document.getElementById('btn-sales-submissions');
+    if (submitSalesBtn) submitSalesBtn.classList.remove('active');
     const btn = document.getElementById('btn-' + type);
     if (btn) btn.classList.add('active');
     document.querySelectorAll('.workspace-nav .type-btn').forEach(item => {
@@ -21,16 +23,23 @@ export class FormController {
       'sms-lba': 'Atur pesan, profil penerima, lokasi, dan jadwal pengiriman SMS.',
       'whatsapp-lba': 'Siapkan pesan WhatsApp, materi visual, dan jadwal pengiriman.',
       'medsos': 'Lengkapi materi konten, target audiens, dan tujuan campaign.',
-      'history': 'Temukan campaign tersimpan untuk diperiksa, disalin, atau diperbarui.',
+      'history': 'Temukan campaign tersimpan yang sudah di-generate PDF untuk diperiksa, disalin, atau diperbarui.',
+      'sales-submissions': 'Daftar brief yang sudah dikirim oleh Sales dan siap diproses menjadi CV/PDF.',
       'add-brand': 'Tambahkan data brand baru langsung ke tab Brandlist di Google Sheets.',
     };
     const title = document.getElementById('workspace-title');
-    if (title && btn) {
-      title.textContent = btn.lastElementChild.textContent;
-      document.getElementById('workspace-description').textContent = state.userRole === 'sales' && !['history', 'add-brand'].includes(type)
-        ? 'Lengkapi data brief campaign untuk diteruskan ke Admin.'
-        : (descriptions[type] || '');
-      document.getElementById('workspace-section').textContent = ['history', 'add-brand'].includes(type) ? 'Kelola' : 'Campaign';
+    if (title) {
+      if (type === 'sales-submissions') {
+        title.textContent = 'Submit Sales';
+        document.getElementById('workspace-description').textContent = descriptions[type] || '';
+        document.getElementById('workspace-section').textContent = 'Sales Brief';
+      } else if (btn) {
+        title.textContent = btn.lastElementChild.textContent;
+        document.getElementById('workspace-description').textContent = state.userRole === 'sales' && !['history', 'add-brand'].includes(type)
+          ? 'Lengkapi data brief campaign untuk diteruskan ke Admin.'
+          : (descriptions[type] || '');
+        document.getElementById('workspace-section').textContent = ['history', 'add-brand'].includes(type) ? 'Kelola' : 'Campaign';
+      }
     }
 
     document.getElementById('kuponku-sms-form').style.display = 'none';
@@ -39,6 +48,8 @@ export class FormController {
     document.getElementById('whatsapp-lba-form').style.display = 'none';
     document.getElementById('other-campaign-placeholder').style.display = 'none';
     document.getElementById('history-tab').style.display = 'none';
+    const salesSubmissionsTab = document.getElementById('sales-submissions-tab');
+    if (salesSubmissionsTab) salesSubmissionsTab.style.display = 'none';
     const addBrandTab = document.getElementById('add-brand-tab');
     if (addBrandTab) addBrandTab.style.display = 'none';
     document.getElementById('performax-panel').style.display = 'none';
@@ -63,6 +74,10 @@ export class FormController {
     } else if (type === 'history') {
       document.getElementById('history-tab').style.display = 'block';
       actions.loadHistoryTab();
+    } else if (type === 'sales-submissions') {
+      if (salesSubmissionsTab) salesSubmissionsTab.style.display = 'block';
+      if (submitSalesBtn) submitSalesBtn.classList.add('active');
+      actions.loadSalesSubmissionsTab();
     } else if (type === 'add-brand') {
       if (addBrandTab) addBrandTab.style.display = 'block';
     } else {

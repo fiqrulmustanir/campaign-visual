@@ -13,8 +13,9 @@ class AppsScriptError(Exception):
 
 
 class HistoryProxyService:
-    def __init__(self, script_url):
+    def __init__(self, script_url, accounts_map=None):
         self.script_url = (script_url or "").strip()
+        self.accounts_map = accounts_map or {}
 
     def _require_url(self):
         if not self.script_url:
@@ -56,7 +57,15 @@ class HistoryProxyService:
         data = self._request_json(f"{self.script_url}?action=list")
         if not data.get("success"):
             return data
-        items = data.get("list") or []
+        items = []
+        for raw_item in (data.get("list") or []):
+            item = dict(raw_item)
+            owner = str(item.get("created_by") or "").strip()
+            if owner and not item.get("created_by_name"):
+                acct = self.accounts_map.get(owner.lower())
+                if acct:
+                    item["created_by_name"] = acct.name
+            items.append(item)
         if user and user.get("role") == "sales":
             username = user.get("username", "")
             items = [item for item in items if self._is_owner(item, username)]
@@ -88,10 +97,14 @@ class HistoryProxyService:
             existing_campaign = existing.get("campaign") if isinstance(existing, dict) else None
             if existing_campaign and existing_campaign.get("created_by"):
                 campaign_data["created_by"] = existing_campaign["created_by"]
+                if existing_campaign.get("created_by_name"):
+                    campaign_data["created_by_name"] = existing_campaign["created_by_name"]
             elif role == "sales" and username:
                 campaign_data["created_by"] = username
+                campaign_data["created_by_name"] = (user or {}).get("name") or username
         elif username:
             campaign_data["created_by"] = username
+            campaign_data["created_by_name"] = (user or {}).get("name") or username
 
         outgoing = dict(payload)
         outgoing["campaignData"] = campaign_data

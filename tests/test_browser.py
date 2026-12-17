@@ -166,7 +166,9 @@ def test_sales_role_all_platforms_and_mobile_layout(page):
     connect_test_brands(page)
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator("#roleBtn-sales").click()
-    assert "Mode Sales" in page.locator("#workspace-role-badge").inner_text()
+    assert page.locator("#workspace-role-badge").count() == 0
+    assert page.evaluate("() => document.body.classList.contains('role-sales')")
+    assert not page.locator("#btn-sales-submissions").is_visible()
     assert page.locator("#btn-add-brand").is_visible()
     assert page.locator("#btn-history").is_visible()
     assert page.locator("#btn-history").inner_text().strip().endswith("Riwayat Submit")
@@ -230,7 +232,8 @@ def test_sales_role_all_platforms_and_mobile_layout(page):
 
     page.screenshot(path="test-results/sales-mobile.png", full_page=False)
     page.locator("#roleBtn-admin").click()
-    assert "Mode Admin" in page.locator("#workspace-role-badge").inner_text()
+    assert page.evaluate("() => document.body.classList.contains('role-admin')")
+    assert page.locator("#btn-sales-submissions").is_visible()
     assert page.locator("#btn-history").is_visible()
     assert not page.errors, page.errors
 
@@ -273,7 +276,7 @@ def test_login_session_and_role_locking():
             page.locator("button[type=submit]").click()
             page.wait_for_function("typeof window.setUserRole === 'function'")
 
-            assert "Mode Sales" in page.locator("#workspace-role-badge").inner_text()
+            assert page.evaluate("() => document.body.classList.contains('role-sales')")
             assert page.locator("#sessionUserName").inner_text() == "Budi Sales"
             assert page.locator("#roleBtn-admin").count() == 0
 
@@ -281,7 +284,7 @@ def test_login_session_and_role_locking():
             page.reload()
             page.wait_for_function("typeof window.setUserRole === 'function'")
             assert page.locator("#sessionUserName").inner_text() == "Budi Sales"
-            assert "Mode Sales" in page.locator("#workspace-role-badge").inner_text()
+            assert page.evaluate("() => document.body.classList.contains('role-sales')")
 
             # Second tab in the same browser can log in as Admin without kicking Budi out
             admin_page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -291,14 +294,14 @@ def test_login_session_and_role_locking():
             admin_page.locator("#loginPassword").fill("adminpass")
             admin_page.locator("button[type=submit]").click()
             admin_page.wait_for_function("typeof window.setUserRole === 'function'")
-            assert "Mode Admin" in admin_page.locator("#workspace-role-badge").inner_text()
+            assert admin_page.evaluate("() => document.body.classList.contains('role-admin')")
             assert admin_page.locator("#sessionUserName").inner_text() == "Admin Utama"
 
             # Reloading Budi's tab still keeps Budi logged in!
             page.reload()
             page.wait_for_function("typeof window.setUserRole === 'function'")
             assert page.locator("#sessionUserName").inner_text() == "Budi Sales"
-            assert "Mode Sales" in page.locator("#workspace-role-badge").inner_text()
+            assert page.evaluate("() => document.body.classList.contains('role-sales')")
 
             # Logout Budi's tab
             page.locator("#logoutBtn").click()
@@ -776,4 +779,88 @@ def test_kuponku_sms_oauth_mockup_and_pdf_image_proxy(page):
     assert pdf_info["size"] > 1000
     assert pdf_info["imageCount"] >= 4
     assert pdf_info["fullUriCount"] >= 2
+    assert not page.errors, page.errors
+
+
+def test_admin_submit_sales_and_pdf_only_history(page):
+    mock_items = [
+        {
+            "id": "brief-1",
+            "timestamp": "2026-12-17T03:00:00.000Z",
+            "brand_name": "Brand Pending Sales",
+            "campaign_type": "Performax",
+            "campaign_period": "20/12/2026 - 25/12/2026",
+            "pdf_link": "",
+            "created_by": "budi",
+            "created_by_name": "Budi Sales",
+        },
+        {
+            "id": "brief-2",
+            "timestamp": "2026-12-17T02:30:00.000Z",
+            "brand_name": "Brand Kedua Sales",
+            "campaign_type": "Medsos",
+            "campaign_period": "21/12/2026 - 26/12/2026",
+            "pdf_link": "",
+            "created_by": "siti",
+            "created_by_name": "Siti Sales",
+        },
+        {
+            "id": "cv-1",
+            "timestamp": "2026-12-17T02:00:00.000Z",
+            "brand_name": "Brand Sudah PDF",
+            "campaign_type": "Kuponku SMS",
+            "campaign_period": "18/12/2026 - 22/12/2026",
+            "pdf_link": "https://drive.google.com/file/d/cv-1/view",
+            "created_by": "budi",
+            "created_by_name": "Budi Sales",
+        },
+    ]
+    page.route("**/api/history*", lambda route: route.fulfill(
+        status=200,
+        content_type="application/json",
+        body=json.dumps({"success": True, "list": mock_items}),
+    ))
+    page.reload()
+    page.wait_for_function("() => document.getElementById('salesSubmissionsBadge').textContent === '2'")
+
+    # Admin Submit Sales shows only briefs without PDF, with sender badge and yellowish unread highlight
+    page.locator("#btn-sales-submissions").click()
+    assert page.locator("#sales-submissions-tab").is_visible()
+    sub_text = page.locator("#salesSubmissionsListContainer").inner_text()
+    assert "Brand Pending Sales" in sub_text
+    assert "Oleh: Budi Sales (budi)" in sub_text
+    assert "Brand Sudah PDF" not in sub_text
+
+    card1 = page.locator('#salesSubmissionsListContainer .campaign-list-card[data-campaign-id="brief-1"]')
+    card2 = page.locator('#salesSubmissionsListContainer .campaign-list-card[data-campaign-id="brief-2"]')
+    assert "brief-unread" in (card1.get_attribute("class") or "")
+    assert "brief-unread" in (card2.get_attribute("class") or "")
+
+    # Pinning brief-2 moves it to the top while keeping unread until opened
+    card2.locator(".pin-btn").click()
+    first_card_id = page.locator("#salesSubmissionsListContainer .campaign-list-card").first.get_attribute("data-campaign-id")
+    assert first_card_id == "brief-2"
+    assert "is-pinned" in (card2.get_attribute("class") or "")
+    assert "brief-unread" in (card2.get_attribute("class") or "")
+
+    # Clicking brief-1 clears its yellowish unread highlight
+    card1.locator(".campaign-list-main").click()
+    assert "brief-unread" not in (card1.get_attribute("class") or "")
+
+    # Admin Riwayat campaign shows only CV with generated PDF, and supports Pin
+    page.locator("#btn-history").click()
+    assert page.locator("#history-tab").is_visible()
+    hist_text = page.locator("#historyListContainer").inner_text()
+    assert "Brand Sudah PDF" in hist_text
+    assert "Brand Pending Sales" not in hist_text
+    cv_card = page.locator('#historyListContainer .campaign-list-card[data-campaign-id="cv-1"]')
+    cv_card.locator(".pin-btn").click()
+    assert "is-pinned" in (cv_card.get_attribute("class") or "")
+
+    # Sales Riwayat Submit still keeps all of that Sales user's submissions
+    page.locator("#roleBtn-sales").click()
+    page.locator("#btn-history").click()
+    sales_hist_text = page.locator("#historyListContainer").inner_text()
+    assert "Brand Pending Sales" in sales_hist_text
+    assert "Brand Sudah PDF" in sales_hist_text
     assert not page.errors, page.errors

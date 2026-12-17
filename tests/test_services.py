@@ -195,12 +195,14 @@ def test_auth_service_and_sales_history_isolation(monkeypatch):
     assert client.post("/login", json={"username": "budi", "password": "pass1"}).status_code == 200
     hist = client.get("/api/history").get_json()
     assert [r["id"] for r in hist["list"]] == ["1"]
+    assert hist["list"][0]["created_by_name"] == "Budi"
     assert client.get("/api/history/get", query_string={"id": "2"}).status_code == 403
     assert client.post("/api/history/delete", json={"deleteId": "2"}).status_code == 403
 
-    # Saving as budi stamps created_by = "budi"
+    # Saving as budi stamps created_by = "budi" and created_by_name = "Budi"
     assert client.post("/api/history", json={"campaignData": {"brand_name": "New", "campaign_type": "Medsos"}}).status_code == 200
     assert saved_payloads[-1]["campaignData"]["created_by"] == "budi"
+    assert saved_payloads[-1]["campaignData"]["created_by_name"] == "Budi"
 
     # Login as admin: sees all 3 rows
     client.post("/logout")

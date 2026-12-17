@@ -166,18 +166,24 @@ class EmailDraftView(MethodView):
 
 
 class HistoryListSaveView(MethodView):
+    def _accounts_map(self):
+        auth_config = dict(current_app.config)
+        if not auth_config.get("TESTING"):
+            auth_config.update(read_dotenv())
+        return AuthService(auth_config).accounts
+
     def get(self):
         user, err = _require_api_user()
         if err:
             return err
-        proxy = HistoryProxyService(current_app.config.get("HISTORY_APPS_SCRIPT_URL", ""))
+        proxy = HistoryProxyService(current_app.config.get("HISTORY_APPS_SCRIPT_URL", ""), self._accounts_map())
         return jsonify(proxy.list_campaigns(user))
 
     def post(self):
         user, err = _require_api_user()
         if err:
             return err
-        proxy = HistoryProxyService(current_app.config.get("HISTORY_APPS_SCRIPT_URL", ""))
+        proxy = HistoryProxyService(current_app.config.get("HISTORY_APPS_SCRIPT_URL", ""), self._accounts_map())
         return jsonify(proxy.save_campaign(json_object(), user))
 
 

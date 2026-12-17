@@ -42,13 +42,6 @@ export class RoleController {
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    const badge = document.getElementById('workspace-role-badge');
-    if (badge) {
-      badge.textContent = normalized === 'sales'
-        ? 'Mode Sales · Form Brief'
-        : 'Mode Admin · Campaign Visual';
-    }
-
     // Update primary submit button labels per role while preserving original Admin labels.
     Object.entries(SALES_BUTTON_LABELS).forEach(([onclickAttr, salesLabel]) => {
       document.querySelectorAll(`button[onclick="${onclickAttr}"]`).forEach(btn => {
@@ -68,6 +61,8 @@ export class RoleController {
 
     if (normalized === 'admin') {
       this.closeSalesBriefResult();
+    } else if (document.getElementById('sales-submissions-tab')?.style.display !== 'none') {
+      actions.selectCampaignType('performax');
     }
 
     actions.syncPerformaxRoleUi?.(normalized);

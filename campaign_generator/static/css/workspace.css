@@ -41,8 +41,17 @@ body { padding: 0; background: var(--paper); color: var(--ink); font-family: 'Ge
 .login-submit { width: 100%; min-height: 44px; margin-top: 4px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .workspace-header-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .workspace-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.role-badge { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: var(--brand-gold-soft); border: 1px solid #f5d86e; color: #754900; font-size: 11px; font-weight: 700; letter-spacing: .2px; }
-.btn-import-json { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.btn-submit-sales { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--accent-border); border-radius: 6px; background: #fff; color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-submit-sales.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.submit-sales-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand-gold); color: var(--ink); font-size: 11px; font-weight: 700; }
+.campaign-list-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; transition: background-color .15s ease, border-color .15s ease; }
+.campaign-list-card.brief-unread { background: #fef9c3; border-color: #eab308; }
+.campaign-list-card.is-pinned { box-shadow: inset 3px 0 0 var(--accent); }
+.campaign-list-main { min-width: 0; flex: 1 1 220px; cursor: pointer; }
+.campaign-list-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.brief-sender-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent); font-size: 11px; font-weight: 600; }
+.brief-unread-tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #facc15; color: #422006; font-size: 10px; font-weight: 700; }
+.pin-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
 body.role-sales .preview-panel,
 body.role-sales .admin-only-inline,
 body.role-sales .admin-only-field { display: none !important; }
@@ -114,7 +123,7 @@ button { touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) {
   .workspace-nav .type-btn:not(.active):hover { background: #e6ecf4; border-color: transparent; color: var(--ink); }
   .workspace-content .btn-primary:hover, .workspace-content .btn-connect:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-  .workspace-content .btn-secondary:hover, .btn-import-json:hover { background: #f1f5f9; }
+  .workspace-content .btn-secondary:hover, .btn-submit-sales:not(.active):hover { background: var(--accent-soft); }
 }
 @media (max-width: 1150px) {
   .workspace-shell { grid-template-columns: 200px minmax(0, 1fr); }

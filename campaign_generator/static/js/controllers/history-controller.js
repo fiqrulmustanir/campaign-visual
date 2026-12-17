@@ -113,6 +113,7 @@ export class HistoryController {
         const list = res.list || [];
         state.historyFullList = list;
         actions.writeHistoryCache(list);
+        actions.updateSalesSubmissionsBadge();
         return list;
       })
       .finally(() => { state.historyListPromise = null; });
@@ -141,13 +142,103 @@ export class HistoryController {
     actions.fetchHistoryCampaign(id).catch(() => {});
   }
 
+  currentAccountStorageSuffix() {
+    const user = window.APP_CONFIG && window.APP_CONFIG.user;
+    return (user && user.username) ? user.username.toLowerCase() : state.userRole || 'default';
+  }
+
+  readIdSetFromStorage(prefix) {
+    try {
+      const raw = localStorage.getItem(prefix + actions.currentAccountStorageSuffix());
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  writeIdSetToStorage(prefix, set) {
+    try {
+      localStorage.setItem(prefix + actions.currentAccountStorageSuffix(), JSON.stringify(Array.from(set)));
+    } catch (e) { /* ignore */ }
+  }
+
+  isCampaignPinned(id) {
+    return actions.readIdSetFromStorage('kuponku_pinned_').has(String(id));
+  }
+
+  togglePinCampaign(id) {
+    if (!id) return;
+    const key = String(id);
+    const set = actions.readIdSetFromStorage('kuponku_pinned_');
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    actions.writeIdSetToStorage('kuponku_pinned_', set);
+    if (document.getElementById('history-tab')?.style.display !== 'none') actions.filterHistoryList();
+    if (document.getElementById('sales-submissions-tab')?.style.display !== 'none') actions.filterSalesSubmissionsList();
+  }
+
+  isCampaignOpened(id) {
+    return actions.readIdSetFromStorage('kuponku_opened_').has(String(id));
+  }
+
+  markCampaignOpened(id) {
+    if (!id) return;
+    const key = String(id);
+    const set = actions.readIdSetFromStorage('kuponku_opened_');
+    if (set.has(key)) return;
+    set.add(key);
+    actions.writeIdSetToStorage('kuponku_opened_', set);
+    document.querySelectorAll(`.campaign-list-card[data-campaign-id="${CSS.escape(key)}"]`).forEach(card => {
+      card.classList.remove('brief-unread');
+      card.querySelector('.brief-unread-tag')?.remove();
+    });
+  }
+
+  sortWithPinnedFirst(list) {
+    const pinnedSet = actions.readIdSetFromStorage('kuponku_pinned_');
+    if (!pinnedSet.size) return list;
+    const pinned = [];
+    const others = [];
+    list.forEach(item => (pinnedSet.has(String(item.id)) ? pinned : others).push(item));
+    return pinned.concat(others);
+  }
+
+  hasGeneratedPdf(item) {
+    return Boolean(item && item.pdf_link && String(item.pdf_link).trim());
+  }
+
+  getHistoryTabItems() {
+    if (state.userRole === 'admin') {
+      return state.historyFullList.filter(item => actions.hasGeneratedPdf(item));
+    }
+    return state.historyFullList;
+  }
+
+  getSalesSubmissionsItems() {
+    return state.historyFullList.filter(item => !actions.hasGeneratedPdf(item));
+  }
+
+  updateSalesSubmissionsBadge() {
+    const badge = document.getElementById('salesSubmissionsBadge');
+    if (!badge) return;
+    const count = actions.getSalesSubmissionsItems().length;
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+
   setHistoryRefreshing(on) {
     const el = document.getElementById('historyRefreshing');
     if (el) el.style.display = on ? 'block' : 'none';
   }
 
+  setSalesSubmissionsRefreshing(on) {
+    const el = document.getElementById('salesSubmissionsRefreshing');
+    if (el) el.style.display = on ? 'block' : 'none';
+  }
+
   loadHistoryTab() {
-    if (!state.historyBackendUrl) {
+    if (!state.historyBackendUrl && !state.useHistoryProxy) {
       document.getElementById('historyListContainer').innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Variabel environment <code>HISTORY_APPS_SCRIPT_URL</code> belum dikonfigurasi.</div>';
       return;
     }
@@ -160,7 +251,8 @@ export class HistoryController {
     const hasCached = !!(cached && cached.length);
     if (hasCached) {
       state.historyFullList = cached;
-      actions.renderHistoryList(state.historyFullList);
+      actions.updateSalesSubmissionsBadge();
+      actions.renderHistoryList(actions.getHistoryTabItems());
       actions.setHistoryRefreshing(true);
     } else {
       container.innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Loading...</div>';
@@ -177,44 +269,97 @@ export class HistoryController {
       .finally(() => actions.setHistoryRefreshing(false));
   }
 
+  loadSalesSubmissionsTab() {
+    const container = document.getElementById('salesSubmissionsListContainer');
+    if (!container) return;
+    if (!state.historyBackendUrl && !state.useHistoryProxy) {
+      container.innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Variabel environment <code>HISTORY_APPS_SCRIPT_URL</code> belum dikonfigurasi.</div>';
+      return;
+    }
+    const searchInput = document.getElementById('salesSubmissionsSearchInput');
+    if (searchInput) searchInput.value = '';
+    state.historyVisibleCount = state.HISTORY_PAGE_SIZE;
+
+    const cached = state.historyFullList.length ? state.historyFullList : actions.readHistoryCache();
+    const hasCached = !!(cached && cached.length);
+    if (hasCached) {
+      state.historyFullList = cached;
+      actions.updateSalesSubmissionsBadge();
+      actions.renderSalesSubmissionsList(actions.getSalesSubmissionsItems());
+      actions.setSalesSubmissionsRefreshing(true);
+    } else {
+      container.innerHTML = '<div style="text-align:center; color:#9ca3af; padding:30px 0;">Loading...</div>';
+    }
+
+    actions.fetchHistoryList()
+      .then(() => {
+        const tab = document.getElementById('sales-submissions-tab');
+        if (tab && tab.style.display !== 'none') actions.filterSalesSubmissionsList();
+      })
+      .catch(err => {
+        if (hasCached) { actions.showToast('⚠️ Gagal memperbarui data Submit Sales, menampilkan cache', true); return; }
+        container.innerHTML = `<div style="text-align:center; color:#dc2626; padding:30px 20px; line-height:1.5;">⚠️ Gagal memuat Submit Sales.<br><span style="font-size:12px; color:#6b7280;">${actions.escapeHtml(actions.historyErrorMessage(err))}</span></div>`;
+      })
+      .finally(() => actions.setSalesSubmissionsRefreshing(false));
+  }
+
   debouncedFilterHistory() {
     clearTimeout(state.historySearchTimer);
     state.historySearchTimer = setTimeout(() => { state.historyVisibleCount = state.HISTORY_PAGE_SIZE; actions.filterHistoryList(); }, 150);
   }
 
+  debouncedFilterSalesSubmissions() {
+    clearTimeout(state.historySearchTimer);
+    state.historySearchTimer = setTimeout(() => { state.historyVisibleCount = state.HISTORY_PAGE_SIZE; actions.filterSalesSubmissionsList(); }, 150);
+  }
+
   showMoreHistory() { state.historyVisibleCount += state.HISTORY_PAGE_SIZE; actions.filterHistoryList(); }
 
   filterHistoryList() {
+    const baseList = actions.getHistoryTabItems();
     const query = document.getElementById('historySearchInput').value.trim().toLowerCase();
-    if (!query) { actions.renderHistoryList(state.historyFullList); return; }
+    if (!query) { actions.renderHistoryList(baseList); return; }
 
-    const filtered = state.historyFullList.filter(item =>
+    const filtered = baseList.filter(item =>
       (item.brand_name || '').toLowerCase().includes(query) ||
-      (item.campaign_type || '').toLowerCase().includes(query)
+      (item.campaign_type || '').toLowerCase().includes(query) ||
+      (item.created_by || '').toLowerCase().includes(query) ||
+      (item.created_by_name || '').toLowerCase().includes(query)
     );
     actions.renderHistoryList(filtered, query);
   }
 
-  renderHistoryList(list, query) {
-    const container = document.getElementById('historyListContainer');
+  filterSalesSubmissionsList() {
+    const baseList = actions.getSalesSubmissionsItems();
+    const searchEl = document.getElementById('salesSubmissionsSearchInput');
+    const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    if (!query) { actions.renderSalesSubmissionsList(baseList); return; }
+
+    const filtered = baseList.filter(item =>
+      (item.brand_name || '').toLowerCase().includes(query) ||
+      (item.campaign_type || '').toLowerCase().includes(query) ||
+      (item.created_by || '').toLowerCase().includes(query) ||
+      (item.created_by_name || '').toLowerCase().includes(query)
+    );
+    actions.renderSalesSubmissionsList(filtered, query);
+  }
+
+  renderCampaignListHtml(list, query, emptyMsg, countNoun, editLabel, moreHandler) {
     if (!list.length) {
-      const msg = query
-        ? `No campaigns match "${actions.escapeHtml(query)}".`
-        : 'No campaigns saved yet. Generate and download a PDF to start building history.';
-      container.innerHTML = `<div style="text-align:center; color:#9ca3af; padding:30px 0;">${msg}</div>`;
-      return;
+      const msg = query ? `Tidak ada data yang cocok dengan "${actions.escapeHtml(query)}".` : emptyMsg;
+      return `<div style="text-align:center; color:#9ca3af; padding:30px 0;">${msg}</div>`;
     }
 
-    // Searching (query present) shows every match; the default view is paged to 50 at a time.
-    const shownList = query ? list : list.slice(0, state.historyVisibleCount);
+    const sortedList = actions.sortWithPinnedFirst(list);
+    const shownList = query ? sortedList : sortedList.slice(0, state.historyVisibleCount);
     const countText = query
-      ? `${list.length} campaign ditemukan`
-      : (list.length > shownList.length ? `Menampilkan ${shownList.length} dari ${list.length} campaign` : `${list.length} campaign tersimpan`);
+      ? `${sortedList.length} ${countNoun} ditemukan`
+      : (sortedList.length > shownList.length ? `Menampilkan ${shownList.length} dari ${sortedList.length} ${countNoun}` : `${sortedList.length} ${countNoun} tersimpan`);
     const countLine = `<div style="font-size:12px; color:#9ca3af; margin-bottom:8px;">${countText}</div>`;
-    const moreBtn = (!query && list.length > shownList.length)
-      ? `<div style="text-align:center; padding:6px 0 2px;"><button class="icon-btn" onclick="showMoreHistory()">Tampilkan lebih banyak (${list.length - shownList.length})</button></div>`
+    const moreBtn = (!query && sortedList.length > shownList.length && moreHandler)
+      ? `<div style="text-align:center; padding:6px 0 2px;"><button class="icon-btn" onclick="${moreHandler}">Tampilkan lebih banyak (${sortedList.length - shownList.length})</button></div>`
       : '';
-    container.innerHTML = countLine + shownList.map(item => {
+    return countLine + shownList.map(item => {
       let dateStr = '';
       try {
         const d = new Date(item.timestamp);
@@ -225,21 +370,63 @@ export class HistoryController {
         const min = ('0' + d.getMinutes()).slice(-2);
         dateStr = `${dd}/${mm}/${yyyy} ${hh}:${min}`;
       } catch (e) { dateStr = item.timestamp; }
+      const senderLabel = item.created_by_name && item.created_by && item.created_by_name.toLowerCase() !== item.created_by.toLowerCase()
+        ? `${item.created_by_name} (${item.created_by})`
+        : (item.created_by_name || item.created_by || '');
+      const isPinned = actions.isCampaignPinned(item.id);
+      const isUnreadBrief = !actions.hasGeneratedPdf(item) && !actions.isCampaignOpened(item.id);
+      const metaParts = [
+        actions.escapeHtml(item.campaign_type || ''),
+        item.campaign_period ? actions.escapeHtml(item.campaign_period) : '',
+        actions.escapeHtml(dateStr),
+      ].filter(Boolean).join(' &middot; ');
+      const cardClasses = [
+        'campaign-list-card',
+        isUnreadBrief ? 'brief-unread' : '',
+        isPinned ? 'is-pinned' : '',
+      ].filter(Boolean).join(' ');
+      const safeId = actions.escapeAttr(item.id);
       return `
-        <div style="border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-          <div style="min-width:0;">
-            <div style="font-weight:700; font-size:13px; color:#1a1a1a;">${actions.escapeHtml(item.brand_name || 'Untitled')}</div>
-            <div style="font-size:12px; color:#6b7280; margin-top:2px;">${actions.escapeHtml(item.campaign_type || '')}${item.campaign_period ? ' &middot; ' + actions.escapeHtml(item.campaign_period) : ''} &middot; ${actions.escapeHtml(dateStr)}</div>
+        <div class="${cardClasses}" data-campaign-id="${safeId}">
+          <div class="campaign-list-main" onclick="markCampaignOpened('${safeId}')">
+            <div class="campaign-list-title-row">
+              <strong style="font-size:13px; color:#1a1a1a;">${actions.escapeHtml(item.brand_name || 'Untitled')}</strong>
+              ${senderLabel ? `<span class="brief-sender-tag">Oleh: ${actions.escapeHtml(senderLabel)}</span>` : ''}
+              ${isUnreadBrief ? `<span class="brief-unread-tag">Belum dibuka</span>` : ''}
+            </div>
+            <div style="font-size:12px; color:#6b7280; margin-top:3px;">${metaParts}</div>
           </div>
-          <div style="display:flex; gap:6px; flex-shrink:0;">
-            ${item.pdf_link ? `<a href="${actions.escapeAttr(item.pdf_link)}" target="_blank" class="icon-btn" style="text-decoration:none;">📄 PDF</a>` : ''}
-            <button class="icon-btn" onmouseenter="prefetchHistoryCampaign('${actions.escapeAttr(item.id)}')" ontouchstart="prefetchHistoryCampaign('${actions.escapeAttr(item.id)}')" onclick="duplicateFromHistory('${actions.escapeAttr(item.id)}')">⧉ Duplicate</button>
-            <button class="icon-btn" onmouseenter="prefetchHistoryCampaign('${actions.escapeAttr(item.id)}')" ontouchstart="prefetchHistoryCampaign('${actions.escapeAttr(item.id)}')" onclick="editFromHistory('${actions.escapeAttr(item.id)}')">✎ Edit</button>
-            <button class="icon-btn danger" onclick="deleteFromHistory('${actions.escapeAttr(item.id)}', '${actions.escapeAttr(item.brand_name || 'this campaign')}')">🗑 Delete</button>
+          <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap;">
+            <button type="button" class="icon-btn pin-btn${isPinned ? ' active' : ''}" onclick="togglePinCampaign('${safeId}')" title="${isPinned ? 'Lepas pin' : 'Sematkan di atas'}">${isPinned ? '📌 Pinned' : '📌 Pin'}</button>
+            ${item.pdf_link ? `<a href="${actions.escapeAttr(item.pdf_link)}" target="_blank" class="icon-btn" style="text-decoration:none;" onclick="markCampaignOpened('${safeId}')">📄 PDF</a>` : ''}
+            <button class="icon-btn" onmouseenter="prefetchHistoryCampaign('${safeId}')" ontouchstart="prefetchHistoryCampaign('${safeId}')" onclick="markCampaignOpened('${safeId}'); duplicateFromHistory('${safeId}')">⧉ Duplicate</button>
+            <button class="icon-btn" onmouseenter="prefetchHistoryCampaign('${safeId}')" ontouchstart="prefetchHistoryCampaign('${safeId}')" onclick="markCampaignOpened('${safeId}'); editFromHistory('${safeId}')">${editLabel}</button>
+            <button class="icon-btn danger" onclick="deleteFromHistory('${safeId}', '${actions.escapeAttr(item.brand_name || 'this campaign')}')">🗑 Delete</button>
           </div>
         </div>
       `;
     }).join('') + moreBtn;
+  }
+
+  renderHistoryList(list, query) {
+    const container = document.getElementById('historyListContainer');
+    const emptyMsg = state.userRole === 'admin'
+      ? 'Belum ada CV yang sudah di-generate PDF-nya.'
+      : 'Belum ada brief yang disubmit.';
+    container.innerHTML = actions.renderCampaignListHtml(list, query, emptyMsg, 'campaign', '✎ Edit', 'showMoreHistory()');
+  }
+
+  renderSalesSubmissionsList(list, query) {
+    const container = document.getElementById('salesSubmissionsListContainer');
+    if (!container) return;
+    container.innerHTML = actions.renderCampaignListHtml(
+      list,
+      query,
+      'Belum ada brief dari Sales yang menunggu diproses.',
+      'brief',
+      '✎ Proses / Edit',
+      ''
+    );
   }
 
   editFromHistory(id) {
@@ -282,7 +469,9 @@ export class HistoryController {
         state.historyFullList = state.historyFullList.filter(item => item.id !== id);
         delete state.historyCampaignCache[id];
         actions.writeHistoryCache(state.historyFullList);
+        actions.updateSalesSubmissionsBadge();
         actions.filterHistoryList();
+        actions.filterSalesSubmissionsList();
       })
       .catch(err => alert('Failed to delete campaign: ' + actions.historyErrorMessage(err)));
   }

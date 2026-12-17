@@ -117,6 +117,8 @@ function getHistorySheet_() {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < HEADERS.length) {
+    sheet.getRange(1, 9).setValue('created_by');
   }
   return sheet;
 }
@@ -170,6 +172,15 @@ function listCampaigns_() {
   for (let i = 0; i < values.length; i++) {
     const row = values[i];
     if (!row[0]) continue;
+    let createdBy = String(row[8] || '');
+    let createdByName = '';
+    if ((!createdBy || !createdByName) && row[7]) {
+      try {
+        const parsed = JSON.parse(String(row[7]));
+        if (!createdBy && parsed.created_by) createdBy = String(parsed.created_by);
+        if (parsed.created_by_name) createdByName = String(parsed.created_by_name);
+      } catch (e) { /* abaikan */ }
+    }
     list.push({
       id: String(row[0]),
       timestamp: row[1] instanceof Date ? row[1].toISOString() : String(row[1] || ''),
@@ -177,7 +188,8 @@ function listCampaigns_() {
       campaign_type: String(row[3] || ''),
       campaign_period: String(row[4] || ''),
       pdf_link: String(row[5] || ''),
-      created_by: String(row[8] || ''),
+      created_by: createdBy,
+      created_by_name: createdByName,
     });
   }
 
