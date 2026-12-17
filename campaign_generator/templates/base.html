@@ -16,6 +16,10 @@
 <body>
   {% block content %}{% endblock %}
   <script>window.APP_CONFIG = {{ app_config | tojson if app_config is defined else '{}' }};</script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
   {% block body_scripts %}{% endblock %}
 </body>
 </html>
