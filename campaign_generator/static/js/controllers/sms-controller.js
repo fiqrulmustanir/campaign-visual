@@ -665,7 +665,7 @@ export class SmsController {
     state.contentSectionCount = 0;
     actions.addContentSection();
 
-    document.getElementById('preview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
+    document.getElementById('preview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.</div>';
     window.campaignData = null;
   }
 }

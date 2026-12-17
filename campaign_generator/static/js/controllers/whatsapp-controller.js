@@ -588,6 +588,22 @@ export class WhatsappController {
     `;
   }
 
+  updateWlBudgetAuto() {
+    const priceEl = document.getElementById('wlPriceImpression');
+    const impEl = document.getElementById('wlImpression');
+    const budgetEl = document.getElementById('wlBudget');
+    if (!priceEl || !impEl || !budgetEl) return;
+    const priceDigits = priceEl.value.replace(/[^0-9]/g, '');
+    const impDigits = impEl.value.replace(/[^0-9]/g, '');
+    if (!priceDigits || !impDigits) {
+      budgetEl.value = '';
+      return;
+    }
+    const total = Number(priceDigits) * Number(impDigits);
+    if (!Number.isFinite(total)) return;
+    budgetEl.value = 'Rp ' + String(Math.round(total)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
   generateCampaignWl() {
     const brandName = document.getElementById('wlBrandName').value.trim();
     const mid = document.getElementById('wlMid').value.trim();
@@ -962,7 +978,7 @@ export class WhatsappController {
     state.wlCardCount = 0;
     actions.addWlContentSection();
 
-    document.getElementById('wlPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
+    document.getElementById('wlPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.</div>';
     window.wlCampaignData = null;
   }
 }

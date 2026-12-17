@@ -551,7 +551,7 @@ export class SocialController {
     state.medsosContentSectionCount = 0;
     actions.addMedsosContentSection();
 
-    document.getElementById('medsosPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
+    document.getElementById('medsosPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.</div>';
     window.medsosCampaignData = null;
   }
 }

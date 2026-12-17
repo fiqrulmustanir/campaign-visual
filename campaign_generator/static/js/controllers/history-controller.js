@@ -880,9 +880,9 @@ export class HistoryController {
 
   notifyHistoryLoaded(historyId) {
     if (historyId) {
-      alert('✓ Campaign dimuat untuk diedit. Periksa kembali isian, lalu klik Buat preview untuk memperbarui entri asli (file Drive + baris History).');
+      alert('✓ Campaign dimuat untuk diedit. Periksa kembali isian, lalu klik Buat preview & generate CV untuk memperbarui entri asli (file Drive + baris History).');
     } else {
-      alert('✓ Campaign dimuat sebagai template. Periksa kembali isian, lalu klik Buat preview untuk membuat entri baru.');
+      alert('✓ Campaign dimuat sebagai template. Periksa kembali isian, lalu klik Buat preview & generate CV untuk membuat entri baru.');
     }
   }
 

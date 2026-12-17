@@ -964,3 +964,24 @@ def test_required_price_and_invoice_across_roles(page):
         page.dialogs.clear()
 
     assert not page.errors, page.errors
+
+
+def test_button_label_and_whatsapp_auto_budget(page):
+    page.locator("#roleBtn-admin").click()
+    for fn in (
+        "generatePerformaxCampaign()",
+        "generateCampaign()",
+        "generateCampaignLba()",
+        "generateCampaignMedsos()",
+        "generateCampaignWl()",
+    ):
+        assert page.locator(f'button[onclick="{fn}"]').inner_text().strip() == "Buat preview & generate CV"
+
+    page.locator("#btn-whatsapp-lba").click()
+    set_fields(page, {"#wlPriceImpression": "150", "#wlImpression": "100000"})
+    assert page.locator("#wlBudget").input_value() == "Rp 15.000.000"
+    set_fields(page, {"#wlImpression": "2000"})
+    assert page.locator("#wlBudget").input_value() == "Rp 300.000"
+    set_fields(page, {"#wlImpression": ""})
+    assert page.locator("#wlBudget").input_value() == ""
+    assert not page.errors, page.errors

@@ -469,7 +469,7 @@ export class SmsLbaController {
     state.lbaContentSectionCount = 0;
     actions.addLbaContentSection();
 
-    document.getElementById('lbaPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
+    document.getElementById('lbaPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.</div>';
     window.lbaCampaignData = null;
   }
 }

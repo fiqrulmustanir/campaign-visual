@@ -437,7 +437,7 @@ export class PerformaxController {
       const priceManualWrap = priceInput.closest('.manual-wrap');
       if (priceManualWrap) priceManualWrap.style.display = 'none';
     }
-    document.getElementById('performaxPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.</div>';
+    document.getElementById('performaxPreview').innerHTML = '<div class="preview-empty">Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.</div>';
     window.performaxCampaignData = null;
     actions.setPerformaxSmsBroadcastTime('');
     actions.syncPerformaxRoleUi(state.userRole);

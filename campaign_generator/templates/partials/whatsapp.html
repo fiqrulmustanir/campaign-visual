@@ -54,7 +54,7 @@
             </div>
             <div class="field">
               <label>Harga Per Impression <span class="required">*</span></label>
-              <input type="text" id="wlPriceImpression" placeholder="e.g. Rp 150" oninput="formatRupiahInput(this)">
+              <input type="text" id="wlPriceImpression" placeholder="e.g. Rp 150" oninput="formatRupiahInput(this); updateWlBudgetAuto()">
             </div>
           </div>
           <div class="field-row">
@@ -64,7 +64,7 @@
             </div>
             <div class="field">
               <label>Jumlah Impression</label>
-              <input type="text" id="wlImpression" placeholder="e.g. 100000">
+              <input type="text" id="wlImpression" placeholder="e.g. 100000" oninput="updateWlBudgetAuto()">
             </div>
           </div>
 
@@ -160,7 +160,7 @@
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="generateCampaignWl()">Buat preview</button>
+          <button class="btn btn-primary" onclick="generateCampaignWl()">Buat preview &amp; generate CV</button>
           <button class="btn btn-secondary" onclick="resetFormWl()">Reset form</button>
         </div>
       </div>
@@ -170,7 +170,7 @@
         <h3>Preview campaign</h3>
         <div class="preview-content" id="wlPreview">
           <div class="preview-empty">
-            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview.
+            Preview akan muncul setelah informasi campaign dilengkapi dan Anda memilih Buat preview &amp; generate CV.
           </div>
         </div>
         <div class="preview-actions">
