@@ -8,6 +8,7 @@ const RANGE_DATE_CONFIGS = {
 
 export class FormController {
   selectCampaignType(type) {
+    try { sessionStorage.setItem('kuponku_activeTab', type); } catch (e) {}
     document.querySelectorAll('.workspace-nav .type-btn').forEach(btn => btn.classList.remove('active'));
     const submitSalesBtn = document.getElementById('btn-sales-submissions');
     if (submitSalesBtn) submitSalesBtn.classList.remove('active');

@@ -29,7 +29,32 @@ export class HistoryController {
 
     // Warm up the Apps Script backend (cold start is the slowest part) and pre-load the list
     // in the background, so the History tab is usually instant when opened.
-    actions.fetchHistoryList().catch(() => {});
+    actions.fetchHistoryList().then(() => {
+      const historyTab = document.getElementById('history-tab');
+      if (historyTab && historyTab.classList.contains('active')) actions.filterHistoryList();
+      const salesTab = document.getElementById('sales-submissions-tab');
+      if (salesTab && salesTab.classList.contains('active')) actions.filterSalesSubmissionsList();
+    }).catch(() => {});
+    actions.startHistoryBackgroundSync();
+  }
+
+  startHistoryBackgroundSync() {
+    if (state._historySyncTimer) return;
+    state._historySyncTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (!state.historyBackendUrl && !state.useHistoryProxy) return;
+      if (state.historyListPromise) return;
+      actions.fetchHistoryList().then(() => {
+        const historyTab = document.getElementById('history-tab');
+        if (historyTab && historyTab.classList.contains('active')) {
+          actions.filterHistoryList();
+        }
+        const salesTab = document.getElementById('sales-submissions-tab');
+        if (salesTab && salesTab.classList.contains('active')) {
+          actions.filterSalesSubmissionsList();
+        }
+      }).catch(() => {});
+    }, 25000);
   }
 
   getCampaignKind(campaignData) {

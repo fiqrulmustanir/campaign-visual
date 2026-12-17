@@ -88,8 +88,18 @@ class CampaignApplication {
       else if (k === 'i') { e.preventDefault(); actions.waFormat(t, '_'); }
     });
 
-    actions.selectCampaignType('performax');
     actions.initUserRole();
+    let initialTab = 'performax';
+    try {
+      const savedTab = sessionStorage.getItem('kuponku_activeTab');
+      const allowedTabs = ['performax', 'kuponku-sms', 'sms-lba', 'whatsapp-lba', 'medsos', 'history', 'sales-submissions', 'add-brand'];
+      if (savedTab && allowedTabs.includes(savedTab)) {
+        if (!(state.userRole === 'sales' && savedTab === 'sales-submissions')) {
+          initialTab = savedTab;
+        }
+      }
+    } catch (e) {}
+    actions.selectCampaignType(initialTab);
 
     actions.addContentSection();
 

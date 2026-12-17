@@ -865,3 +865,13 @@ def test_admin_submit_sales_and_pdf_only_history(page):
     assert "Brand Pending Sales" in sales_hist_text
     assert "Brand Sudah PDF" in sales_hist_text
     assert not page.errors, page.errors
+
+
+def test_tab_persists_across_reload(page):
+    page.locator("#btn-kuponku-sms").click()
+    assert "active" in (page.locator("#btn-kuponku-sms").get_attribute("class") or "")
+    page.reload()
+    page.wait_for_function("() => document.getElementById('btn-kuponku-sms')?.classList.contains('active')")
+    assert "active" in (page.locator("#btn-kuponku-sms").get_attribute("class") or "")
+    assert "active" not in (page.locator("#btn-performax").get_attribute("class") or "")
+    assert not page.errors, page.errors
