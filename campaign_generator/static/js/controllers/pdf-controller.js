@@ -467,12 +467,13 @@ export class PdfController {
     let y = TOP;
     let pageNum = 1;
 
-    // ===== Design tokens (clean boxed sections, sharp 0-radius, uniform margins, left-aligned) =====
+    // ===== Design tokens (clean boxed sections, rounded corners, uniform margins, left-aligned) =====
     const ACCENT = [29, 113, 185]; // Kuponku blue (#1d71b9) for section titles & metadata
     const TEXT_DARK = [22, 26, 32]; // primary ink (#161a20)
     const TEXT_GRAY = [100, 110, 124]; // muted label gray
     const LINE_COLOR = [221, 227, 234]; // subtle inner divider (#dde3ea)
-    const BOX_BORDER = [203, 213, 225]; // crisp sharp-corner text box border (#cbd5e1)
+    const BOX_BORDER = [203, 213, 225]; // crisp text box border (#cbd5e1)
+    const BOX_RADIUS = 2.5; // rounded corner radius (mm) for all section cards
     const BOX_PAD_X = 4.5; // horizontal padding inside each section box
     const BOX_PAD_TOP = 3.5; // top padding inside each section box
     const BOX_PAD_BOTTOM = 3; // bottom padding inside each section box
@@ -545,16 +546,17 @@ export class PdfController {
     }
 
     // Draws a line of text at (x, y), automatically switching to the monochrome
-    // emoji font for any of the covered emoji characters, then restores baseFont/style.
+    // emoji font for any covered emoji characters, then restores baseFont/style.
+    // Returns the total horizontal width drawn (mm).
     function drawMixedText(text, x, y, baseFont, baseStyle, fontSize) {
-      if (dryRun) return;
+      if (dryRun) return 0;
       const str = String(text);
       if (!/[\u{2000}-\u{1FAFF}]/u.test(str)) {
         // Fast path: no relevant emoji present, draw normally (avoids per-char overhead)
         pdf.setFont(baseFont, baseStyle);
         pdf.setFontSize(fontSize);
         pdf.text(str, x, y);
-        return;
+        return pdf.getTextWidth(str);
       }
       const segments = splitTextForEmojiFont(str);
       let curX = x;
@@ -565,6 +567,80 @@ export class PdfController {
         curX += pdf.getTextWidth(seg.text);
       });
       pdf.setFont(baseFont, baseStyle); // restore for whatever draws next
+      return curX - x;
+    }
+
+    function extractUrlSpans(text) {
+      const str = String(text || "");
+      const spans = [];
+      const regex = /https?:\/\/[^\s<>"']+/gi;
+      let m;
+      while ((m = regex.exec(str)) !== null) {
+        let url = m[0].replace(/[.,;:!?)\]]+$/, "");
+        if (url.length > 8) {
+          spans.push({ start: m.index, end: m.index + url.length, url });
+        }
+      }
+      return spans;
+    }
+
+    function mapWrappedLinesToUrls(rawText, lines) {
+      const str = String(rawText || "");
+      const spans = extractUrlSpans(str);
+      if (!spans.length) return lines.map(() => []);
+      let cursor = 0;
+      return lines.map((line) => {
+        if (!line) return [];
+        while (cursor < str.length && /\s/.test(str[cursor])) cursor++;
+        let idx = str.indexOf(line, cursor);
+        if (idx === -1) idx = str.indexOf(line.trim(), cursor);
+        if (idx === -1) idx = cursor;
+        const lineStart = idx;
+        const lineEnd = idx + line.length;
+        cursor = lineEnd;
+        const mapped = [];
+        spans.forEach((sp) => {
+          const s = Math.max(sp.start, lineStart);
+          const e = Math.min(sp.end, lineEnd);
+          if (e > s) {
+            mapped.push({ subStart: s - lineStart, subEnd: e - lineStart, url: sp.url });
+          }
+        });
+        return mapped;
+      });
+    }
+
+    function drawLineWithLinks(line, x, yBaseline, baseFont, baseStyle, fontSize, lineLinks) {
+      if (dryRun) return;
+      if (!lineLinks || !lineLinks.length) {
+        pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+        drawMixedText(line, x, yBaseline, baseFont, baseStyle, fontSize);
+        return;
+      }
+      let curX = x;
+      let pos = 0;
+      lineLinks.forEach((lk) => {
+        if (lk.subStart > pos) {
+          const plain = line.slice(pos, lk.subStart);
+          pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+          curX += drawMixedText(plain, curX, yBaseline, baseFont, baseStyle, fontSize);
+        }
+        const linkText = line.slice(lk.subStart, lk.subEnd);
+        pdf.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+        const linkW = drawMixedText(linkText, curX, yBaseline, baseFont, baseStyle, fontSize);
+        if (linkW > 0) {
+          try {
+            pdf.link(curX, yBaseline - fontSize * 0.35, linkW, fontSize * 0.45, { url: lk.url });
+          } catch (e) { /* ignore */ }
+        }
+        curX += linkW;
+        pos = lk.subEnd;
+      });
+      if (pos < line.length) {
+        pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+        drawMixedText(line.slice(pos), curX, yBaseline, baseFont, baseStyle, fontSize);
+      }
+      pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
     }
 
     let dryRun = false;
@@ -645,7 +721,7 @@ export class PdfController {
         const h = seg.bottom - seg.top;
         if (h < 6) return;
         pdf.setPage(seg.page);
-        pdf.rect(M, seg.top, CW, h, "S");
+        pdf.roundedRect(M, seg.top, CW, h, BOX_RADIUS, BOX_RADIUS, "S");
       });
       pdf.setPage(currentPage);
       y += SP.card;
@@ -686,7 +762,7 @@ export class PdfController {
       const cw = colWidth || 58;
       value = value === undefined || value === null || value === "" ? "-" : String(value);
       const labelStyle = boldLabel ? "bold" : "normal";
-      const valueStyle = valueWeight === "normal" ? "normal" : "bold";
+      const valueStyle = valueWeight === "bold" ? "bold" : "normal";
       const labelColor = boldLabel ? TEXT_DARK : TEXT_GRAY;
       pdf.setFont(pdfFont, labelStyle);
       pdf.setFontSize(fs);
@@ -695,6 +771,7 @@ export class PdfController {
       pdf.setFont(pdfFont, valueStyle);
       pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
       const valueLines = pdf.splitTextToSize(value, INNER_CW - cw);
+      const lineLinksList = mapWrappedLinesToUrls(value, valueLines);
       const lineH = fs * 0.5;
       const rowH = Math.max(labelLines.length, valueLines.length) * lineH + 2;
       ensureSpace(rowH);
@@ -704,12 +781,15 @@ export class PdfController {
         pdf.setTextColor(labelColor[0], labelColor[1], labelColor[2]);
         pdf.text(labelLines, INNER_X, y + 4);
         pdf.setFontSize(fs);
-        pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
         valueLines.forEach((vl, i) => {
-          drawMixedText(vl, INNER_X + cw, y + 4 + i * lineH, pdfFont, valueStyle, fs);
+          drawLineWithLinks(vl, INNER_X + cw, y + 4 + i * lineH, pdfFont, valueStyle, fs, lineLinksList[i]);
         });
       }
       y += rowH;
+    }
+
+    function kvInfoRow(label, value) {
+      kvRow(label, value, 10, 58, false, "bold");
     }
 
     function paragraph(label, text) {
@@ -717,6 +797,7 @@ export class PdfController {
       pdf.setFont(pdfFont, "normal");
       pdf.setFontSize(10);
       const lines = pdf.splitTextToSize(text, INNER_CW);
+      const lineLinksList = mapWrappedLinesToUrls(text, lines);
       ensureSpace(SP.xs + SP.label + 5);
       y += SP.xs;
       if (!dryRun) {
@@ -732,8 +813,7 @@ export class PdfController {
       for (let i = 0; i < lines.length; i++) {
         if (i > 0) ensureSpace(5);
         if (!dryRun) {
-          pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
-          drawMixedText(lines[i], INNER_X, y + 4, pdfFont, "normal", 10);
+          drawLineWithLinks(lines[i], INNER_X, y + 4, pdfFont, "normal", 10, lineLinksList[i]);
         }
         y += 5;
       }
@@ -745,6 +825,7 @@ export class PdfController {
       pdf.setFont(pdfFont, "normal");
       pdf.setFontSize(10);
       const lines = pdf.splitTextToSize(text, INNER_CW);
+      const lineLinksList = mapWrappedLinesToUrls(text, lines);
       ensureSpace(SP.xs + SP.label + lines.length * 5 + SP.sm);
       y += SP.xs;
       if (!dryRun) {
@@ -759,8 +840,7 @@ export class PdfController {
       pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
       for (let i = 0; i < lines.length; i++) {
         if (!dryRun) {
-          pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
-          drawMixedText(lines[i], INNER_X, y + 4, pdfFont, "normal", 10);
+          drawLineWithLinks(lines[i], INNER_X, y + 4, pdfFont, "normal", 10, lineLinksList[i]);
         }
         y += 5;
       }
@@ -807,6 +887,7 @@ export class PdfController {
         }
         const wrapW = INNER_CW - indent;
         const bodyLines = pdf.splitTextToSize(body, wrapW);
+        const bodyLinksList = mapWrappedLinesToUrls(body, bodyLines);
         bodyLines.forEach((bl, i) => {
           if (!isFirstLine) ensureSpace(5);
           isFirstLine = false;
@@ -817,7 +898,7 @@ export class PdfController {
               pdf.setFont(pdfFont, "normal");
               pdf.text(marker, INNER_X, y + 4);
             }
-            drawMixedText(bl, INNER_X + indent, y + 4, pdfFont, "normal", 10);
+            drawLineWithLinks(bl, INNER_X + indent, y + 4, pdfFont, "normal", 10, bodyLinksList[i]);
           }
           y += 5;
         });
@@ -907,7 +988,17 @@ export class PdfController {
         const tokens = [];
         segments.forEach((seg) => {
           (seg.text.split(/(\s+)/) || []).forEach((p) => {
-            if (p.length > 0) tokens.push({ text: p, bold: seg.bold, italic: seg.italic });
+            if (p.length > 0) {
+              if (!/^\s+$/.test(p) && measureToken({ text: p, bold: seg.bold, italic: seg.italic }, fontSize) > INNER_CW) {
+                pdf.setFont(pdfFont, tokenFontStyle({ bold: seg.bold, italic: seg.italic }));
+                pdf.setFontSize(fontSize);
+                pdf.splitTextToSize(p, INNER_CW).forEach((chunk) => {
+                  if (chunk) tokens.push({ text: chunk, bold: seg.bold, italic: seg.italic });
+                });
+              } else {
+                tokens.push({ text: p, bold: seg.bold, italic: seg.italic });
+              }
+            }
           });
         });
 
@@ -929,7 +1020,11 @@ export class PdfController {
         if (currentTokens.length) wrappedLines.push(currentTokens);
         if (wrappedLines.length === 0) wrappedLines.push([]);
 
-        wrappedLines.forEach((lineTokens) => {
+        const plainHardLine = wrappedLines.map((lt) => lt.map((t) => t.text).join(""));
+        const rawPlain = tokens.map((t) => t.text).join("");
+        const lineLinksList = mapWrappedLinesToUrls(rawPlain, plainHardLine);
+
+        wrappedLines.forEach((lineTokens, lineIdx) => {
           if (!isFirstLine) ensureSpace(5);
           isFirstLine = false;
           if (!dryRun) {
@@ -939,6 +1034,21 @@ export class PdfController {
             lineTokens.forEach((tok) => {
               curX += drawTokenRun(tok, curX, y + 4, fontSize);
             });
+            const links = lineLinksList[lineIdx] || [];
+            if (links.length) {
+              const lineStr = plainHardLine[lineIdx];
+              links.forEach((lk) => {
+                pdf.setFont(pdfFont, "normal");
+                pdf.setFontSize(fontSize);
+                const xOff = pdf.getTextWidth(lineStr.slice(0, lk.subStart));
+                const linkW = pdf.getTextWidth(lineStr.slice(lk.subStart, lk.subEnd));
+                if (linkW > 0) {
+                  try {
+                    pdf.link(INNER_X + xOff, y + 4 - fontSize * 0.35, linkW, fontSize * 0.45, { url: lk.url });
+                  } catch (e) { /* ignore */ }
+                }
+              });
+            }
           }
           y += 5;
         });
@@ -1057,18 +1167,17 @@ export class PdfController {
     const leftBlockH = brandLines.length * brandLineH + metaGap + tagLines.length * tagLineH;
     const bandH = Math.max(leftBlockH, logoInfo ? logoInfo.lh : 0) + brandPadY * 2;
 
-    // Clean summary card with subtle tint, crisp border, and Kuponku-blue left accent stripe
+    // Clean summary card with subtle tint, rounded border, and inset Kuponku-blue accent pill
     pdf.setFillColor(248, 250, 252);
-    pdf.rect(M, brandBlockTop, CW, bandH, "F");
     pdf.setDrawColor(BOX_BORDER[0], BOX_BORDER[1], BOX_BORDER[2]);
     pdf.setLineWidth(0.35);
-    pdf.rect(M, brandBlockTop, CW, bandH, "S");
+    pdf.roundedRect(M, brandBlockTop, CW, bandH, BOX_RADIUS, BOX_RADIUS, "FD");
     pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-    pdf.rect(M, brandBlockTop, 1.3, bandH, "F");
+    pdf.roundedRect(M + 2.2, brandBlockTop + 3, 1.1, Math.max(2, bandH - 6), 0.55, 0.55, "F");
 
     // Left text block (vertically centered inside card)
     const textStartY = brandBlockTop + (bandH - leftBlockH) / 2;
-    const textX = M + brandPadX;
+    const textX = M + brandPadX + 1;
     pdf.setFont(pdfFont, "bold");
     pdf.setFontSize(15);
     pdf.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
@@ -1105,10 +1214,10 @@ export class PdfController {
     if (!skipGenericSections) {
       renderSection(() => {
         sectionTitle("Brand Information");
-        if (campaignData.pt_name) kvRow("Company Name", campaignData.pt_name);
-        kvRow("Brand Name", campaignData.brand_name);
-        kvRow("MID", campaignData.mid);
-        kvRow("Brand Masking", campaignData.brand_masking);
+        if (campaignData.pt_name) kvInfoRow("Company Name", campaignData.pt_name);
+        kvInfoRow("Brand Name", campaignData.brand_name);
+        kvInfoRow("MID", campaignData.mid);
+        kvInfoRow("Brand Masking", campaignData.brand_masking);
       });
 
       // ===== Campaign Details =====
@@ -1123,7 +1232,7 @@ export class PdfController {
         if (campaignData.broadcast_time) kvRow("Broadcast Time", campaignData.broadcast_time);
         if (campaignData.location) kvRow("Location", campaignData.location);
         if (campaignData.max_redeem) kvRow("Max Redeem", campaignData.max_redeem);
-        if (campaignData.whitelist) paragraph("Whitelist:", campaignData.whitelist);
+        if (campaignData.whitelist) kvRow("Whitelist", campaignData.whitelist);
       });
     }
 
@@ -1136,12 +1245,12 @@ export class PdfController {
             embedImageWithLabel(c.url_key_visual, "Key Visual:", 75);
           }
           paragraphNoSplit("Wording SMS (" + (c.wording_sms ? c.wording_sms.length : 0) + " char):", c.wording_sms);
-          if (c.highlight_text) paragraph("Highlight Text:", c.highlight_text);
+          if (c.highlight_text) kvRow("Highlight Text", c.highlight_text);
           paragraphRich("Syarat & Ketentuan:", c.syarat_ketentuan);
-          kvRow("Outlet", c.outlet, 9, 28, true);
+          kvRow("Outlet", c.outlet);
           if (c.floating_whatsapp && c.floating_whatsapp.enabled) {
-            kvRow("Floating WhatsApp", c.floating_whatsapp.number, 9, 45);
-            if (c.floating_whatsapp.pretext) paragraph("Pretext:", c.floating_whatsapp.pretext);
+            kvRow("Floating WhatsApp", c.floating_whatsapp.number);
+            if (c.floating_whatsapp.pretext) kvRow("Pretext", c.floating_whatsapp.pretext);
           }
         });
       });
@@ -1153,9 +1262,9 @@ export class PdfController {
       const labels = { sms: "SMS", "meta-ads": "Meta Ads", "tiktok-ads": "TikTok Ads", "google-ads": "Google Ads", "openai-ads": "OpenAI Ads" };
       renderSection(() => {
         sectionTitle("Campaign Type");
-        kvRow("Selected Channels", campaignData.selected_channels.map((key) => labels[key] || key).join(", "), 10, 58, false, "normal");
+        kvRow("Selected Channels", campaignData.selected_channels.map((key) => labels[key] || key).join(", "));
         // Key Visual bersama Meta Ads / Google Ads ditampilkan di sini (sama seperti di web app).
-        kvRow("Key Visual URL", campaignData.key_visual, 10, 58, false, "normal");
+        kvRow("Key Visual URL", campaignData.key_visual);
       });
       campaignData.selected_channels.forEach((key) => {
         const data = key === "sms" ? campaignData.sms : key === "meta-ads" ? campaignData.meta_ads : key === "tiktok-ads" ? campaignData.tiktok_ads : key === "google-ads" ? campaignData.google_ads : campaignData.openai_ads;
@@ -1164,14 +1273,13 @@ export class PdfController {
           sectionTitle(labels[key] || key);
           if (key === "sms") {
             if (data.broadcast_time) kvRow("Broadcast Time", data.broadcast_time);
-            paragraph("Whitelist Numbers:", data.whitelist_numbers);
+            if (data.whitelist_numbers) kvRow("Whitelist Numbers", data.whitelist_numbers);
             paragraph("Wording SMS (" + (data.wording ? data.wording.length : 0) + " char):", data.wording);
-            paragraph("Outlet:", data.outlet);
+            kvRow("Outlet", data.outlet);
           } else if (key === "meta-ads") {
-            paragraph("Caption:", data.caption);
+            kvRow("Caption", data.caption);
           } else if (key === "tiktok-ads") {
-            kvRow("Key Visual URL", data.key_visual);
-            paragraph("Caption:", data.caption);
+            kvRow("Caption", data.caption);
           } else if (key === "google-ads") {
             const numbered = (values) =>
               (values || [])
@@ -1179,13 +1287,12 @@ export class PdfController {
                 .filter(Boolean)
                 .map((value, index) => `${index + 1}. ${value}`)
                 .join("\n");
-            paragraph("Headline", numbered(data.headlines));
-            paragraph("Long Headline", numbered(data.long_headlines));
-            paragraph("Description", numbered(data.descriptions));
+            kvRow("Headline", numbered(data.headlines));
+            kvRow("Long Headline", numbered(data.long_headlines));
+            kvRow("Description", numbered(data.descriptions));
           } else if (key === "openai-ads") {
-            kvRow("Key Visual URL", data.key_visual);
-            paragraph("Title / Headline:", data.title);
-            paragraph("Description:", data.description);
+            kvRow("Title / Headline", data.title);
+            kvRow("Description", data.description);
           }
         });
       });
@@ -1203,9 +1310,9 @@ export class PdfController {
     if (isLbaType) {
       renderSection(() => {
         sectionTitle("Brand Information");
-        if (campaignData.pt_name) kvRow("Company Name", campaignData.pt_name);
-        kvRow("Brand Name", campaignData.brand_name);
-        kvRow("MID", campaignData.mid);
+        if (campaignData.pt_name) kvInfoRow("Company Name", campaignData.pt_name);
+        kvInfoRow("Brand Name", campaignData.brand_name);
+        kvInfoRow("MID", campaignData.mid);
       });
 
       renderSection(() => {
@@ -1239,9 +1346,9 @@ export class PdfController {
     if (isMedsosType) {
       renderSection(() => {
         sectionTitle("Brand Information");
-        if (campaignData.pt_name) kvRow("Company Name", campaignData.pt_name);
-        kvRow("Brand Name", campaignData.brand_name);
-        kvRow("MID", campaignData.mid);
+        if (campaignData.pt_name) kvInfoRow("Company Name", campaignData.pt_name);
+        kvInfoRow("Brand Name", campaignData.brand_name);
+        kvInfoRow("MID", campaignData.mid);
       });
 
       renderSection(() => {
@@ -1250,7 +1357,7 @@ export class PdfController {
         kvRow("Campaign Goal", campaignData.goal_campaign);
         kvRow("Campaign Period", campaignPeriod);
         kvRow("Placement", campaignData.placement);
-        if (campaignData.link_fanpage) paragraph("Fanpage Link:", campaignData.link_fanpage);
+        if (campaignData.link_fanpage) kvRow("Fanpage Link", campaignData.link_fanpage);
       });
       // Note: each Campaign Content section's Customer Journey (Key Visual/Caption) is
       // intentionally NOT shown as text here — it's mockup-only data; the "Campaign
@@ -1261,20 +1368,20 @@ export class PdfController {
         campaignData.campaign_contents.forEach((c, idx) => {
           renderSection(() => {
             sectionTitle("Campaign Content " + (idx + 1), SECTION_ACCENT);
-            if (c.link_content) paragraph("Content Link:", c.link_content);
+            if (c.link_content) kvRow("Content Link", c.link_content);
             kvRow("Location", c.location);
             kvRow("Budget", c.budget);
-            if (c.budget_description) paragraph("Budget Notes:", c.budget_description);
+            if (c.budget_description) kvRow("Budget Notes", c.budget_description);
             kvRow("Gender", c.gender);
             kvRow("Age", c.age);
             kvRow("CTA Type", c.cta_type);
             if (c.cta_type === "Profil Instagram") kvRow("Instagram Profile Link", c.instagram_profile_link);
             else kvRow("CTA Value", c.cta_value);
-            if (c.cta_type === "WhatsApp" && c.pretext) paragraph("Pretext:", c.pretext);
+            if (c.cta_type === "WhatsApp" && c.pretext) kvRow("Pretext", c.pretext);
             (c.extra_ctas || []).forEach((x, i) => {
               kvRow("CTA " + (i + 2) + " Type", x.cta_type);
               kvRow("CTA " + (i + 2) + " Value", x.cta_value);
-              if (x.cta_type === "WhatsApp" && x.pretext) paragraph("CTA " + (i + 2) + " Pretext:", x.pretext);
+              if (x.cta_type === "WhatsApp" && x.pretext) kvRow("CTA " + (i + 2) + " Pretext", x.pretext);
             });
             kvRow("Keyword", c.keyword);
           });
@@ -1286,9 +1393,9 @@ export class PdfController {
     if (isWlType) {
       renderSection(() => {
         sectionTitle("Brand Information");
-        if (campaignData.pt_name) kvRow("Company Name", campaignData.pt_name);
-        kvRow("Brand Name", campaignData.brand_name);
-        kvRow("MID", campaignData.mid);
+        if (campaignData.pt_name) kvInfoRow("Company Name", campaignData.pt_name);
+        kvInfoRow("Brand Name", campaignData.brand_name);
+        kvInfoRow("MID", campaignData.mid);
       });
 
       renderSection(() => {
@@ -1346,7 +1453,7 @@ export class PdfController {
                 paragraphWording("Promo Wording:", c.promo_wording);
                 (c.buttons || []).forEach((b, i) => {
                   kvRow("Button " + (i + 1) + " Text", b.text);
-                  if (b.cta) paragraph("Button " + (i + 1) + " CTA:", b.cta);
+                  if (b.cta) kvRow("Button " + (i + 1) + " CTA", b.cta);
                 });
                 y += 4;
               });
@@ -1363,7 +1470,7 @@ export class PdfController {
             kvRow("Impressions", ct.impression);
             (ct.buttons || []).forEach((b, i) => {
               kvRow("Button " + (i + 1) + " Text", b.text);
-              if (b.cta) paragraph("Button " + (i + 1) + " CTA:", b.cta);
+              if (b.cta) kvRow("Button " + (i + 1) + " CTA", b.cta);
             });
             y += 4;
           }

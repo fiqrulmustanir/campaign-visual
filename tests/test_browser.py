@@ -726,6 +726,7 @@ def test_kuponku_sms_oauth_mockup_and_pdf_image_proxy(page):
         status=200, content_type="image/png", body=favicon_bytes
     ))
 
+    long_url = "https://example.com/promo/very-long-campaign-link-that-wraps-across-multiple-lines-in-pdf/1234567890/detail-lengkap-sekali"
     page.locator("#roleBtn-admin").click()
     page.locator("#btn-kuponku-sms").click()
     set_fields(page, {
@@ -734,7 +735,7 @@ def test_kuponku_sms_oauth_mockup_and_pdf_image_proxy(page):
         "#brandMasking": "CONTOH",
         ".cc-urlKeyVisual": "https://cdn.example.com/key-visual.png",
         ".cc-wordingSms": "Promo spesial hari ini",
-        ".cc-syaratKetentuan": "Berlaku di semua outlet",
+        ".cc-syaratKetentuan": f"Berlaku di semua outlet, info lengkap di {long_url}",
         ".cc-outlet": "All Store",
     })
 
@@ -759,17 +760,20 @@ def test_kuponku_sms_oauth_mockup_and_pdf_image_proxy(page):
 
     assert page.evaluate("() => window.campaignData.service_type") == "SMS OAuth"
 
-    pdf_info = page.evaluate("""async () => {
+    pdf_info = page.evaluate("""async longUrl => {
         const res = await fetch(window.pdfBlobUrl.sms);
         const bytes = new Uint8Array(await res.arrayBuffer());
         const text = new TextDecoder('latin1').decode(bytes);
+        const uriToken = '/URI (' + longUrl + ')';
         return {
             header: String.fromCharCode(...bytes.slice(0, 5)),
             size: bytes.length,
             imageCount: (text.match(/\\/Subtype \\/Image/g) || []).length,
+            fullUriCount: text.split(uriToken).length - 1,
         };
-    }""")
+    }""", long_url)
     assert pdf_info["header"] == "%PDF-"
     assert pdf_info["size"] > 1000
     assert pdf_info["imageCount"] >= 4
+    assert pdf_info["fullUriCount"] >= 2
     assert not page.errors, page.errors
